@@ -311,15 +311,18 @@ function exclMatch(client){const c=norm(client);if(c.length<3)return null;
 function baseOf(w){if(!CATS.length)return {rate:0,why:"Commission not set up on this phone"};const cat=catOf(w.cat||"new"),rate=w.type==="3yr"?cat.a:cat.w;
  if(w.excl&&!(w.exNat&&w.cat==="newloc"))return {rate:0,why:w.exNat?"National group – only a new branch or division earns commission":"Excluded $100k+ client"};
  return {rate}}
-const counts=w=>{const b=baseOf(w);return !b.why&&b.rate>0};
-// commission-earning sales already made this calendar year (from 1 Jan) before this win
-function salesBefore(w){const yr=String(w.date||today()).slice(0,4),ts=w.ts||Infinity;
- return S.wins.filter(x=>x.id!==w.id&&x.date.slice(0,4)===yr&&(x.date<w.date||(x.date===w.date&&(x.ts||0)<ts))&&counts(x)).reduce((s,x)=>s+(Number(x.value)||0),0)}
-function commOf(w){const b=baseOf(w);if(b.why)return {rate:0,amt:0,why:b.why};const rate=b.rate,v=Number(w.value)||0;
- let full=v,half=0;if(TH>0&&HALF!==1){const before=salesBefore(w);full=Math.max(0,Math.min(v,TH-before));half=v-full}
- const gross=full*rate+half*rate*HALF,ded=w.type==="3yr"?Math.min(gross,Number(w.ded)||0):0;
- return {rate,amt:r2(gross-ded),gross:r2(gross),ded:r2(ded),half:r2(half),full:r2(full)}}
-function yearSales(yr,upTo){return S.wins.filter(x=>x.date.slice(0,4)===yr&&(!upTo||x.date.slice(0,7)<=upTo)&&counts(x)).reduce((s,x)=>s+(Number(x.value)||0),0)}
+// Commission walks the calendar year (from 1 Jan) in date order. Once the year's commission passes TH,
+// everything after it earns HALF. A win that crosses the line is split at the threshold.
+const ordKey=w=>(w.date||"")+"|"+String(w.ts===Infinity?9e15:(w.ts||0)).padStart(16,"0");
+function rawOf(w){const b=baseOf(w);if(b.why)return {rate:0,net:0,gross:0,ded:0,why:b.why};const v=Number(w.value)||0,gross=v*b.rate,ded=w.type==="3yr"?Math.min(gross,Number(w.ded)||0):0;return {rate:b.rate,gross,ded,net:gross-ded}}
+function commOf(w){const yr=String(w.date||today()).slice(0,4);
+ const list=S.wins.filter(x=>x.id!==w.id&&String(x.date).slice(0,4)===yr).concat([w]).sort((p,q)=>ordKey(p)<ordKey(q)?-1:1);
+ let cum=0;for(const x of list){const r=rawOf(x);let amt=r.net,halved=0;
+  if(!r.why&&TH>0&&HALF!==1){const room=Math.max(0,TH-cum);if(r.net>room){halved=r.net-room;amt=room+halved*HALF}}
+  if(x===w)return r.why?{rate:0,amt:0,why:r.why}:{rate:r.rate,amt:r2(amt),gross:r2(r.gross),ded:r2(r.ded),half:r2(halved),before:r2(cum)};
+  cum+=amt}
+ return {rate:0,amt:0}}
+function yearComm(yr,upTo){return S.wins.filter(x=>String(x.date).slice(0,4)===yr&&(!upTo||x.date.slice(0,7)<=upTo)).reduce((s,x)=>s+commOf(x).amt,0)}
 const KEY="workhours-v1";
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -373,7 +376,7 @@ function wCalc(){
  else w.hidden=true;
  if(!wTyp||!wCat){$("wCalc").innerHTML=`<span style="color:var(--mute)">Pick the kind of work and client type to see the commission.</span>`;return}
  const r=commOf(wDraft());
- $("wCalc").innerHTML=r.why?`Commission<b>$0</b>${esc(r.why)}`:`Commission at ${+(r.rate*100).toFixed(1)}%<b>${esc(money(r.amt))}</b>${r.ded?`${esc(money(r.gross))} less ${esc(money(r.ded))} already paid`:wTyp==="3yr"?"Paid on the first year's value only":""}${r.half?`<br>Half rate on ${esc(money0(r.half))} of this — past ${esc(money0(TH))} of sales for ${esc(String($("wDate").value||today()).slice(0,4))}`:""}`}
+ $("wCalc").innerHTML=r.why?`Commission<b>$0</b>${esc(r.why)}`:`Commission at ${+(r.rate*100).toFixed(1)}%<b>${esc(money(r.amt))}</b>${r.ded?`${esc(money(r.gross))} less ${esc(money(r.ded))} already paid`:wTyp==="3yr"?"Paid on the first year's value only":""}${r.half?`<br>Includes ${esc(money(r.half*HALF))} at half rate — your ${esc(String($("wDate").value||today()).slice(0,4))} commission is past ${esc(money0(TH))}`:""}`}
 wCalc();
 
 /* ---------- day split ---------- */
@@ -470,7 +473,7 @@ function render(){
  $("wList").innerHTML=mw.length?mw.map(w=>{const c=commOf(w);return `<div class="item" style="--c:var(--hk)"><div class="t"><b>${esc(w.client)}</b><span>${esc(typOf(w.type))} · ${esc(catOf(w.cat).name)} · ${esc(niceDate(w.date))}</span><span>${esc(money0(w.value))} ${w.type==="3yr"?"first year":"job"}${c.why?" · "+esc(c.why):""}</span><div class="acts"><button type="button" data-ed="${esc(w.id)}">Edit</button><button type="button" data-del="${esc(w.id)}">Delete</button></div></div><div class="h">${esc(money0(c.amt))}<small>commission</small></div></div>`}).join(""):`<div class="empty">No Hawk wins recorded for ${esc(monName())} yet.</div>`;
  const yr=ym.slice(0,4),ytd=S.wins.filter(w=>w.date.startsWith(yr)&&w.date.slice(0,7)<=ym);
  const mC=mw.reduce((s,w)=>s+commOf(w).amt,0),yC=ytd.reduce((s,w)=>s+commOf(w).amt,0);
- $("commCard").innerHTML=`<h2>Hawk commission</h2><div class="cg"><div><small>${esc(monName())}</small><span class="num">${esc(money0(mC))}</span><small>${mw.length} win${mw.length===1?"":"s"} · ${esc(money0(mw.reduce((s,w)=>s+(Number(w.value)||0),0)))} sold</small></div><div><small>Year to date ${esc(yr)}</small><span class="num">${esc(money0(yC))}</span><small>${ytd.length} win${ytd.length===1?"":"s"} · ${esc(money0(ytd.reduce((s,w)=>s+(Number(w.value)||0),0)))} sold</small></div></div>${TH>0&&HALF!==1?(()=>{const ys=yearSales(yr,ym),pc=Math.min(100,ys/TH*100);return `<div class="th"><div class="thb"><i style="width:${pc}%"></i></div><small>${ys>=TH?`Past ${esc(money0(TH))} of sales for ${esc(yr)} — rates halved for the rest of the year (resets 1 January)`:`${esc(money0(ys))} of ${esc(money0(TH))} sales for ${esc(yr)} at full rate · ${esc(money0(TH-ys))} to go, then rates halve`}</small></div>`})():""}`;
+ $("commCard").innerHTML=`<h2>Hawk commission</h2><div class="cg"><div><small>${esc(monName())}</small><span class="num">${esc(money0(mC))}</span><small>${mw.length} win${mw.length===1?"":"s"} · ${esc(money0(mw.reduce((s,w)=>s+(Number(w.value)||0),0)))} sold</small></div><div><small>Year to date ${esc(yr)}</small><span class="num">${esc(money0(yC))}</span><small>${ytd.length} win${ytd.length===1?"":"s"} · ${esc(money0(ytd.reduce((s,w)=>s+(Number(w.value)||0),0)))} sold</small></div></div>${TH>0&&HALF!==1?(()=>{const ys=yearComm(yr,ym),pc=Math.min(100,ys/TH*100);return `<div class="th"><div class="thb"><i style="width:${pc}%"></i></div><small>${ys>=TH?`Past ${esc(money0(TH))} of commission for ${esc(yr)} — rates halved for the rest of the year (resets 1 January)`:`${esc(money0(ys))} of ${esc(money0(TH))} commission at full rate for ${esc(yr)} · rates halve after that (resets 1 January)`}</small></div>`})():""}`;
  renderRep();loadSum();
 }
 
@@ -635,13 +638,13 @@ $("sumTxt").addEventListener("input",()=>{S.summaries=S.summaries||{};S.summarie
 
 /* ---------- private commission setup ---------- */
 function applySetup(txt,msgId){try{const d=decodeSetup(txt);S.comm={...(S.comm||{}),...d};save();loadComm();drawCats();wCalc();render();
- if(msgId)say(msgId,"Commission set up: "+CATS.length+" client types, "+EXCL.length+" excluded clients"+(TH>0&&HALF!==1?", rates halve after "+money0(TH)+" of sales each year":"")+". Saved on this phone only.","ok");return true}
+ if(msgId)say(msgId,"Commission set up: "+CATS.length+" client types, "+EXCL.length+" excluded clients"+(TH>0&&HALF!==1?", rates halve once commission passes "+money0(TH)+" each year":"")+". Saved on this phone only.","ok");return true}
  catch(e){if(msgId)say(msgId,"That code didn't work — copy the whole thing and try again.","bad");return false}}
 $("setupBtn").onclick=()=>{if(applySetup($("sSetup").value,"setupMsg"))$("sSetup").value=""};
 function hashSetup(){if(!location.hash.startsWith("#setup="))return;const ok=applySetup(location.hash,null);history.replaceState(null,"",location.pathname);
  setTimeout(()=>{tab("tWins");say("wMsg",ok?"Commission set up on this phone.":"That setup link didn't work.",ok?"ok":"bad")},50)}
 hashSetup();window.addEventListener("hashchange",hashSetup);
-function drawSetupState(){$("setupMsg").textContent=CATS.length?"Set up ("+CATS.length+" client types, "+EXCL.length+" excluded clients"+(TH>0&&HALF!==1?", halves after "+money0(TH)+" a year":"")+").":"Not set up yet."}
+function drawSetupState(){$("setupMsg").textContent=CATS.length?"Set up ("+CATS.length+" client types, "+EXCL.length+" excluded clients"+(TH>0&&HALF!==1?", halves once commission passes "+money0(TH)+" a year":"")+").":"Not set up yet."}
 
 /* ---------- settings ---------- */
 function drawHome(){const h=S.settings.home;$("homeSet").textContent=h?"Saved: "+h.label:"Not set yet.";drawLegs()}
@@ -685,7 +688,7 @@ $("pdfBtn").addEventListener("click",async()=>{
   tbl(["Business","Hours","Km","Mileage"],[...BIZ.map(b=>[b.name,fmtH(t[b.id].h),fmtKm(t[b.id].km),money(t[b.id].km*rate)]),[bold("Total"),bold(fmtH(H)),bold(fmtKm(K)),bold(money(K*rate))]],{columnStyles:{1:{halign:"right"},2:{halign:"right"},3:{halign:"right"}}});
   doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.setTextColor(110);doc.text("Mileage at "+money(rate)+" per km.",14,y-6);
   head("Hawk Services Group — wins & commission",BIZ[1].c);
-  if(mw.length)tbl(["Date","Client","Client type","Work","Value","Rate","Commission"],[...mw.map(w=>{const c=commOf(w);return [niceDate(w.date),w.client,catOf(w.cat).name,typOf(w.type),money0(w.value),c.why?"—":+(c.rate*100).toFixed(1)+"%",money(c.amt)+(c.half?"\n(half rate on "+money0(c.half)+")":"")+(c.ded?"\n(less "+money(c.ded)+")":"")+(c.why?"\n"+c.why:"")]}),[{content:"Total",colSpan:4,styles:{fontStyle:"bold"}},bold(money0(mw.reduce((s,w)=>s+(Number(w.value)||0),0))),"",bold(money(mw.reduce((s,w)=>s+commOf(w).amt,0)))]],{columnStyles:{4:{halign:"right"},5:{halign:"right"},6:{halign:"right"}},styles:{fontSize:8.5,cellPadding:2}});
+  if(mw.length)tbl(["Date","Client","Client type","Work","Value","Rate","Commission"],[...mw.map(w=>{const c=commOf(w);return [niceDate(w.date),w.client,catOf(w.cat).name,typOf(w.type),money0(w.value),c.why?"—":+(c.rate*100).toFixed(1)+"%",money(c.amt)+(c.half?"\n(half rate past "+money0(TH)+" for the year)":"")+(c.ded?"\n(less "+money(c.ded)+")":"")+(c.why?"\n"+c.why:"")]}),[{content:"Total",colSpan:4,styles:{fontStyle:"bold"}},bold(money0(mw.reduce((s,w)=>s+(Number(w.value)||0),0))),"",bold(money(mw.reduce((s,w)=>s+commOf(w).amt,0)))]],{columnStyles:{4:{halign:"right"},5:{halign:"right"},6:{halign:"right"}},styles:{fontSize:8.5,cellPadding:2}});
   else{doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(90);doc.text("None this month.",14,y+4);y+=14}
   {const yr=ym.slice(0,4),ytd=S.wins.filter(w=>w.date.startsWith(yr)&&w.date.slice(0,7)<=ym);doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(22,24,26);
    doc.text("Commission this month: "+money(mw.reduce((s,w)=>s+commOf(w).amt,0))+"     Year to date "+yr+": "+money(ytd.reduce((s,w)=>s+commOf(w).amt,0)),14,y-4);y+=6}
