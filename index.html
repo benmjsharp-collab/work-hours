@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16181a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Work Hours">
+<title>Work Hours</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ps:#a2228d;--hk:#cdde66;--hkd:#2c4a45;--wc:#0099ff;--dark:#16181a;--bg:#f3f4f2;--card:#fff;--ink:#16181a;--mute:#5f6560;--line:#e0e2de}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1011;--card:#1a1d1f;--ink:#eef0ec;--mute:#9aa19b;--line:#2b3033}}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+h1,h2,h3,.num{font-family:Oswald,"Arial Narrow",sans-serif;font-weight:600;letter-spacing:.01em;margin:0;line-height:1.1}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--wc);outline-offset:2px}
+.wrap{max-width:680px;margin:0 auto;padding:0 16px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* header */
+header{background:var(--dark);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 0 0}
+.logos{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:14px;padding:6px 0 14px}
+.logos div{height:44px;display:flex;align-items:center;justify-content:center}
+.logos img{max-height:44px;max-width:100%;object-fit:contain}
+.logos .fb{font-family:Oswald,sans-serif;font-size:17px;text-align:center;line-height:1.05}
+.stripe{display:flex;height:5px}.stripe i{flex:1}
+.top{display:flex;align-items:center;gap:8px;padding:16px 0 6px}
+.top h1{font-size:26px;flex:1}
+.ib{width:44px;height:44px;border-radius:12px;border:0;background:rgba(255,255,255,.1);color:#fff;font-size:20px;display:grid;place-items:center}
+.mon{display:flex;align-items:center;gap:8px;padding:4px 0 14px}
+.mon b{flex:1;text-align:center;font-family:Oswald,sans-serif;font-size:22px;font-weight:500}
+.tot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-bottom:18px}
+.tc{background:rgba(255,255,255,.07);border-radius:12px;padding:10px 10px 12px;border-top:4px solid var(--c)}
+.tc small{display:block;font-size:12px;color:#c9cdc8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tc .num{font-size:32px;display:block;margin:2px 0}
+.tc span{font-size:12.5px;color:#c9cdc8;display:block}
+.sumline{display:flex;justify-content:space-between;font-size:14px;color:#c9cdc8;padding-bottom:16px}
+.sumline b{color:#fff;font-weight:600}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="wrap">
+  <div class="logos" id="logos"></div>
+ </div>
+ <div class="stripe"><i style="background:var(--ps)"></i><i style="background:var(--hk)"></i><i style="background:var(--wc)"></i></div>
+ <div class="wrap">
+  <div class="top"><h1>Work Hours</h1><button class="ib" id="setBtn" aria-label="Settings">⚙</button></div>
+  <div class="mon"><button class="ib" id="prev" aria-label="Previous month">‹</button><b id="monLbl"></b><button class="ib" id="next" aria-label="Next month">›</button></div>
+  <div class="tot" id="tot"></div>
+  <div class="sumline"><span>Total <b id="allH">0</b> h</span><span><b id="allKm">0</b> km</span><span>Mileage <b id="allMi">$0</b></span></div>
+ </div>
+</header>
+
+<style>
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:6px;padding:10px 16px}
+nav button{flex:1;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600}
+nav button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+section{padding:18px 0 48px}
+.card{background:var(--card);border-radius:16px;padding:16px;border:1px solid var(--line)}
+h2{font-size:24px;margin-bottom:6px}
+label,.lbl{display:block;font-size:13.5px;font-weight:600;color:var(--mute);margin:14px 0 5px}
+input,select,textarea{width:100%;height:48px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg)}
+textarea{height:76px;padding:10px 12px;resize:vertical}
+.biz{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.biz button{height:52px;border-radius:12px;border:2px solid var(--line);background:var(--bg);font-weight:600;font-size:14.5px;line-height:1.1;padding:0 4px}
+.biz button[aria-pressed=true]{background:var(--c);border-color:var(--c);color:var(--on)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{height:48px;border-radius:12px;border:2px solid var(--line);background:var(--bg);font-weight:600;font-size:14.5px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips button{height:36px;padding:0 13px;border-radius:18px;border:1px solid var(--line);background:var(--card);font-size:14px}
+.go{width:100%;height:54px;margin-top:18px;border:0;border-radius:14px;background:var(--ink);color:var(--bg);font-weight:600;font-size:17px}
+.go:disabled{opacity:.5}
+.ghost{width:100%;height:44px;margin-top:8px;border:1px solid var(--line);border-radius:12px;background:none}
+.msg{font-size:14px;margin-top:8px;min-height:21px;color:var(--mute)}
+.msg.ok{color:#1d8a4f}.msg.bad{color:#c0392b}
+
+/* trip */
+.trip{margin-top:14px;border:1px dashed var(--line);border-radius:14px;padding:12px}
+.trip .lbl{margin-top:0}
+.leg{display:flex;align-items:center;gap:8px;padding:7px 0;font-size:14.5px}
+.leg i{width:22px;height:22px;border-radius:50%;flex:none;display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:600;color:#fff;background:var(--mute)}
+.leg .home{background:var(--dark)}
+.leg span{flex:1;overflow-wrap:anywhere}
+.leg button{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:none;flex:none}
+.addr{position:relative;margin-top:6px}
+.sugg{position:absolute;left:0;right:0;top:100%;z-index:6;background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:4px;box-shadow:0 10px 24px rgba(0,0,0,.18);overflow:hidden}
+.sugg button{display:block;width:100%;text-align:left;padding:11px 12px;border:0;border-bottom:1px solid var(--line);background:none;font-size:14.5px}
+.sugg button:last-child{border-bottom:0}
+.sugg small{display:block;color:var(--mute);font-size:12.5px}
+.kmrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end;margin-top:10px}
+.kmrow button{height:48px;padding:0 14px;border-radius:12px;border:0;background:var(--wc);color:#fff;font-weight:600;white-space:nowrap}
+.kmrow button:disabled{opacity:.5}
+
+/* lists */
+.list{margin-top:22px}
+.day{font-size:13px;font-weight:600;color:var(--mute);margin:18px 0 4px;text-transform:none}
+.item{display:flex;gap:10px;align-items:flex-start;padding:12px;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:12px;margin-top:8px}
+.item .t{flex:1}
+.item .t b{display:block;font-size:15px}
+.item .t span{display:block;font-size:13.5px;color:var(--mute);overflow-wrap:anywhere}
+.item .h{font-family:Oswald,sans-serif;font-size:20px;white-space:nowrap;text-align:right;line-height:1.1}
+.item .h small{display:block;font-family:Inter,sans-serif;font-size:12.5px;color:var(--mute)}
+.acts{display:flex;gap:6px;margin-top:8px}
+.acts button{height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:none;font-size:13px}
+.acts .arm{background:#c0392b;color:#fff;border-color:#c0392b}
+.empty{color:var(--mute);font-size:15px;padding:16px 0}
+
+/* report */
+.rep h3{font-size:18px;margin:20px 0 8px;display:flex;align-items:center;gap:8px}
+.rep h3:first-child{margin-top:0}
+.rep h3 i{width:12px;height:12px;border-radius:3px;background:var(--c)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:7px 6px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12.5px;color:var(--mute);font-weight:600}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr.sum td{font-weight:600;border-bottom:0}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+
+/* sheet */
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet .card{width:100%;max-width:680px;border-radius:20px 20px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto}
+</style>
+
+<nav><div class="wrap"><button id="tHours" aria-pressed="true">Hours &amp; km</button><button id="tWins" aria-pressed="false">Wins</button><button id="tRep" aria-pressed="false">Report</button></div></nav>
+
+<div class="wrap">
+
+<section id="sHours">
+ <form class="card" id="fH" autocomplete="off">
+  <h2 id="hTitle">Log a day</h2>
+  <div class="lbl">Business</div>
+  <div class="biz" id="hBiz"></div>
+  <div class="row2">
+   <div><label for="hDate">Date</label><input type="date" id="hDate" required></div>
+   <div><label for="hHrs">Hours</label><input type="number" id="hHrs" inputmode="decimal" min="0.25" max="24" step="0.25" placeholder="e.g. 3.5"></div>
+  </div>
+  <div class="chips" id="hQuick"></div>
+
+  <div class="trip">
+   <div class="lbl">Trip — places you drove to</div>
+   <div id="legs"></div>
+   <div class="addr">
+    <input id="stopIn" placeholder="Add a site address…" enterkeyhint="search">
+    <div class="sugg" id="sugg" hidden></div>
+   </div>
+   <div class="kmrow">
+    <div><label for="hKm">Km (round trip)</label><input type="number" id="hKm" inputmode="decimal" min="0" step="0.1" placeholder="0"></div>
+    <button type="button" id="calcKm">Work out km</button>
+   </div>
+   <div class="msg" id="tMsg"></div>
+  </div>
+
+  <label for="hNote">Note (optional)</label>
+  <textarea id="hNote" placeholder="What you worked on"></textarea>
+  <button class="go" type="submit" id="hSave">Save</button>
+  <button class="ghost" type="button" id="hCancel" hidden>Cancel edit</button>
+  <div class="msg" id="hMsg" aria-live="polite"></div>
+ </form>
+ <div class="list" id="hList"></div>
+</section>
+
+<section id="sWins" hidden>
+ <form class="card" id="fW" autocomplete="off">
+  <h2 id="wTitle">Add a win</h2>
+  <div class="lbl">Type</div>
+  <div class="seg" id="wTyp"></div>
+  <div class="lbl">Business</div>
+  <div class="biz" id="wBiz"></div>
+  <label for="wClient">Client</label>
+  <input id="wClient" placeholder="Client name">
+  <div class="row2">
+   <div><label for="wDate">Date won / signed</label><input type="date" id="wDate"></div>
+   <div><label for="wVal">Value ($ excl GST)</label><input type="number" id="wVal" inputmode="decimal" min="0" step="0.01" placeholder="e.g. 12500"></div>
+  </div>
+  <button class="go" type="submit" id="wSave">Save win</button>
+  <button class="ghost" type="button" id="wCancel" hidden>Cancel edit</button>
+  <div class="msg" id="wMsg" aria-live="polite"></div>
+ </form>
+ <div class="list" id="wList"></div>
+</section>
+
+<section id="sRep" hidden>
+ <div class="card rep" id="rep"></div>
+ <button class="go" type="button" id="pdfBtn">Download PDF report</button>
+ <div class="msg" id="rMsg" aria-live="polite"></div>
+</section>
+</div>
+
+<div class="sheet" id="sheet" hidden>
+ <form class="card" id="fS" autocomplete="off">
+  <h2>Settings</h2>
+  <label for="sName">Your name (shown on the report)</label>
+  <input id="sName" placeholder="e.g. Ben Sharp">
+  <label for="sHome">Home address (trips start and finish here)</label>
+  <div class="addr"><input id="sHome" placeholder="Start typing your address…"><div class="sugg" id="hSugg" hidden></div></div>
+  <div class="note" id="homeSet"></div>
+  <label for="sRate">Mileage rate ($ per km)</label>
+  <input type="number" id="sRate" inputmode="decimal" step="0.01" min="0">
+  <div class="note">Default $1.30 is the IRD 2025-26 Tier 1 rate for diesel. Tier 1 covers the first 14,000 km a year; past that IRD's diesel rate is $0.38. Change it here when IRD publishes new rates.</div>
+  <button class="go" type="submit">Done</button>
+  <div class="note">Everything you enter stays on this phone only.</div>
+ </form>
+</div>
+
+<script>
+{
+const BIZ=[
+ {id:"ps",name:"Purple Strike",c:"#a2228d",on:"#fff",logo:"https://purplestrike.co.nz/cdn/shop/files/logo_2x_8fff4bdb-048f-4667-b82e-db46268fe2fc.png?v=1776048722&width=600"},
+ {id:"hk",name:"Hawk Services Group",short:"Hawk",c:"#cdde66",on:"#16181a",logo:"https://images.squarespace-cdn.com/content/v1/64e2c42b487d955a12a31b56/5fdebc01-bcdd-4f52-a37d-59c52579cf95/230916_HSG_BrandAssets_RGB_Hawk+Services+Group+Wordmark+_Sulu.png?format=500w"},
+ {id:"wc",name:"WashCo",c:"#0099ff",on:"#fff",logo:"https://images.squarespace-cdn.com/content/v1/64e2c42b487d955a12a31b56/9b012eed-4cca-49f6-bc4c-b3afcbce350b/Washco+reverse+4.png?format=500w"}];
+const TYP=[{id:"job",name:"New job won"},{id:"3yr",name:"3-year agreement"}];
+const KEY="workhours-v1";
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
+const MN=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const bizOf=id=>BIZ.find(b=>b.id===id)||{name:id,c:"#999"};
+const typOf=id=>(TYP.find(t=>t.id===id)||{name:id}).name;
+const r2=n=>Math.round(n*100)/100;
+const fmtH=h=>String(r2(Number(h)||0));
+const fmtKm=k=>String(Math.round((Number(k)||0)*10)/10);
+const money=v=>"$"+(Number(v)||0).toLocaleString("en-NZ",{minimumFractionDigits:2,maximumFractionDigits:2});
+const money0=v=>"$"+(Number(v)||0).toLocaleString("en-NZ",{maximumFractionDigits:0});
+const niceDate=s=>{const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d).toLocaleDateString("en-NZ",{weekday:"short",day:"numeric",month:"short"})};
+const short=l=>String(l||"").split(",").slice(0,2).join(",");
+
+/* ---------- storage ---------- */
+const DEFAULT={ver:1,entries:[],wins:[],settings:{name:"",home:null,rate:1.30}};
+let S;
+try{const raw=JSON.parse(localStorage.getItem(KEY)||"null");S=raw?{...DEFAULT,...raw,settings:{...DEFAULT.settings,...(raw.settings||{})}}:structuredClone(DEFAULT)}catch(e){S=structuredClone(DEFAULT)}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){return false}}
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+
+/* ---------- header logos ---------- */
+$("logos").innerHTML=BIZ.map(b=>`<div><img src="${b.logo}" alt="${esc(b.name)}" data-fb="${esc(b.short||b.name)}"></div>`).join("");
+$("logos").querySelectorAll("img").forEach(img=>img.addEventListener("error",()=>{const d=document.createElement("span");d.className="fb";d.textContent=img.dataset.fb;img.replaceWith(d)}));
+
+/* ---------- pills ---------- */
+let hBiz=null,wBiz=null,wTyp=null,hEdit=null,wEdit=null,stops=[];
+function pills(el,list,set){el.innerHTML=list.map(b=>`<button type="button" data-id="${b.id}" aria-pressed="false" style="--c:${b.c||"var(--ink)"};--on:${b.on||"#fff"}">${esc(b.short||b.name)}</button>`).join("");
+ el.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;set(b.dataset.id);mark(el,b.dataset.id)})}
+function mark(el,id){el.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.id===id?"true":"false"))}
+pills($("hBiz"),BIZ,v=>{hBiz=v;S.lastBiz=v;save()});
+pills($("wBiz"),BIZ,v=>wBiz=v);
+pills($("wTyp"),TYP,v=>wTyp=v);
+if(S.lastBiz){hBiz=S.lastBiz;mark($("hBiz"),hBiz)}
+$("hQuick").innerHTML=[1,2,4,6,8].map(h=>`<button type="button" data-h="${h}">${h} h</button>`).join("");
+$("hQuick").addEventListener("click",e=>{const b=e.target.closest("button");if(b)$("hHrs").value=b.dataset.h});
+$("hDate").value=today();$("wDate").value=today();
+
+/* ---------- tabs & month ---------- */
+const TABS=[["tHours","sHours"],["tWins","sWins"],["tRep","sRep"]];
+function tab(t){TABS.forEach(([b,s])=>{$(b).setAttribute("aria-pressed",b===t?"true":"false");$(s).hidden=b!==t});window.scrollTo({top:0})}
+TABS.forEach(([b])=>$(b).onclick=()=>tab(b));
+let ym=today().slice(0,7);
+function shift(n){let [y,m]=ym.split("-").map(Number);m+=n;if(m<1){m=12;y--}if(m>12){m=1;y++}ym=y+"-"+pad(m);render()}
+$("prev").onclick=()=>shift(-1);$("next").onclick=()=>shift(1);
+const monName=()=>{const [y,m]=ym.split("-").map(Number);return MN[m-1]+" "+y};
+const mE=()=>S.entries.filter(e=>e.date.startsWith(ym)).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
+const mW=()=>S.wins.filter(w=>w.date.startsWith(ym)).sort((a,b)=>b.date.localeCompare(a.date));
+function totals(){const t={};BIZ.forEach(b=>t[b.id]={h:0,km:0});mE().forEach(e=>{if(t[e.biz]){t[e.biz].h+=Number(e.hours)||0;t[e.biz].km+=Number(e.km)||0}});return t}
+
+/* ---------- render ---------- */
+function render(){
+ $("monLbl").textContent=monName();
+ const t=totals(),rate=Number(S.settings.rate)||0;
+ const H=BIZ.reduce((s,b)=>s+t[b.id].h,0),K=BIZ.reduce((s,b)=>s+t[b.id].km,0);
+ $("tot").innerHTML=BIZ.map(b=>`<div class="tc" style="--c:${b.c}"><small>${esc(b.short||b.name)}</small><span class="num">${fmtH(t[b.id].h)}</span><span>hours</span><span>${fmtKm(t[b.id].km)} km</span></div>`).join("");
+ $("allH").textContent=fmtH(H);$("allKm").textContent=fmtKm(K);$("allMi").textContent=money0(K*rate);
+ const me=mE();
+ if(!me.length)$("hList").innerHTML=`<div class="empty">Nothing logged for ${esc(monName())} yet.</div>`;
+ else{let h="",last="";me.forEach(e=>{if(e.date!==last){h+=`<div class="day">${esc(niceDate(e.date))}</div>`;last=e.date}const b=bizOf(e.biz);
+  const trip=(e.stops||[]).map(s=>short(s.label)).join(" → ");
+  h+=`<div class="item" style="--c:${b.c}"><div class="t"><b>${esc(b.name)}</b>${trip?`<span>🚗 ${esc(trip)}</span>`:""}${e.note?`<span>${esc(e.note)}</span>`:""}<div class="acts"><button type="button" data-ed="${esc(e.id)}">Edit</button><button type="button" data-del="${esc(e.id)}">Delete</button></div></div><div class="h">${fmtH(e.hours)} h<small>${e.km?fmtKm(e.km)+" km":""}</small></div></div>`});
+  $("hList").innerHTML=h}
+ const mw=mW();
+ $("wList").innerHTML=mw.length?mw.map(w=>{const b=bizOf(w.biz);return `<div class="item" style="--c:${b.c}"><div class="t"><b>${esc(w.client)}</b><span>${esc(typOf(w.type))} · ${esc(b.name)} · ${esc(niceDate(w.date))}</span><div class="acts"><button type="button" data-ed="${esc(w.id)}">Edit</button><button type="button" data-del="${esc(w.id)}">Delete</button></div></div><div class="h">${esc(money0(w.value))}</div></div>`}).join(""):`<div class="empty">No wins recorded for ${esc(monName())} yet.</div>`;
+ renderRep();
+}
+
+function renderRep(){
+ const t=totals(),rate=Number(S.settings.rate)||0,mw=mW().slice().reverse(),me=mE().slice().reverse();
+ const H=BIZ.reduce((s,b)=>s+t[b.id].h,0),K=BIZ.reduce((s,b)=>s+t[b.id].km,0);
+ let h=`<h2>${esc(monName())}</h2><div class="note" style="margin:0 0 14px">${esc(S.settings.name||"")}</div>`;
+ h+=`<h3>Hours &amp; mileage by business</h3><table><thead><tr><th>Business</th><th class="n">Hours</th><th class="n">Km</th><th class="n">Mileage</th></tr></thead><tbody>`+
+  BIZ.map(b=>`<tr><td>${esc(b.name)}</td><td class="n">${fmtH(t[b.id].h)}</td><td class="n">${fmtKm(t[b.id].km)}</td><td class="n">${money(t[b.id].km*rate)}</td></tr>`).join("")+
+  `<tr class="sum"><td>Total</td><td class="n">${fmtH(H)}</td><td class="n">${fmtKm(K)}</td><td class="n">${money(K*rate)}</td></tr></tbody></table><div class="note">Mileage at ${money(rate)}/km.</div>`;
+ h+=`<h3>New jobs won &amp; 3-year agreements</h3>`+(mw.length?`<table><thead><tr><th>Date</th><th>Client</th><th>Type</th><th class="n">Value</th></tr></thead><tbody>`+
+  mw.map(w=>`<tr><td style="white-space:nowrap">${esc(niceDate(w.date))}</td><td>${esc(w.client)}<br><small style="color:var(--mute)">${esc(bizOf(w.biz).name)}</small></td><td>${esc(typOf(w.type))}</td><td class="n">${esc(money0(w.value))}</td></tr>`).join("")+
+  `<tr class="sum"><td></td><td>Total</td><td></td><td class="n">${esc(money0(mw.reduce((s,w)=>s+(Number(w.value)||0),0)))}</td></tr></tbody></table>`:`<div class="empty">None this month.</div>`);
+ BIZ.forEach(b=>{const rows=me.filter(e=>e.biz===b.id);h+=`<h3 style="--c:${b.c}"><i></i>${esc(b.name)} — daily log</h3>`+(rows.length?`<table><thead><tr><th>Date</th><th class="n">Hrs</th><th class="n">Km</th><th>Trip / note</th></tr></thead><tbody>`+
+  rows.map(e=>`<tr><td style="white-space:nowrap">${esc(niceDate(e.date))}</td><td class="n">${fmtH(e.hours)}</td><td class="n">${e.km?fmtKm(e.km):""}</td><td>${esc([(e.stops||[]).map(s=>short(s.label)).join(" → "),e.note].filter(Boolean).join(" — "))}</td></tr>`).join("")+`</tbody></table>`:`<div class="empty">No hours.</div>`)});
+ $("rep").innerHTML=h;
+}
+
+/* ---------- messages ---------- */
+function say(id,t,kind){const el=$(id);el.textContent=t;el.className="msg"+(kind?" "+kind:"");clearTimeout(say[id]);if(kind!=="stay")say[id]=setTimeout(()=>{el.textContent="";el.className="msg"},5000)}
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+/* ---------- geocoding (Photon / OpenStreetMap) ---------- */
+async function geocode(q){
+ const u="https://photon.komoot.io/api/?limit=5&lang=en&bbox=166,-47.6,179,-34&lat=-36.85&lon=174.76&q="+encodeURIComponent(q);
+ const r=await fetch(u);if(!r.ok)throw new Error("geo");const j=await r.json();
+ return (j.features||[]).map(f=>{const p=f.properties||{};const line1=[p.housenumber,p.street].filter(Boolean).join(" ")||p.name||"";
+  const line2=[p.name&&p.street?p.name:"",p.district||p.locality,p.city||p.county].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(", ");
+  return {label:[line1,line2].filter(Boolean).join(", "),lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],l1:line1||line2,l2:line1?line2:""}}).filter(x=>x.label);
+}
+function suggester(input,box,pick){
+ let timer,seq=0,items=[];
+ input.addEventListener("input",()=>{clearTimeout(timer);const q=input.value.trim();if(q.length<3){box.hidden=true;return}
+  timer=setTimeout(async()=>{const my=++seq;try{items=await geocode(q)}catch(e){items=[]}
+   if(my!==seq)return;
+   box.innerHTML=items.length?items.map((s,i)=>`<button type="button" data-i="${i}">${esc(s.l1)}<small>${esc(s.l2)}</small></button>`).join(""):`<button type="button" disabled>No match — try adding the suburb</button>`;
+   box.hidden=false},350)});
+ box.addEventListener("click",e=>{const b=e.target.closest("button[data-i]");if(!b)return;pick(items[+b.dataset.i]);input.value="";box.hidden=true});
+ document.addEventListener("click",e=>{if(!box.contains(e.target)&&e.target!==input)box.hidden=true});
+}
+suggester($("stopIn"),$("sugg"),s=>{stops.push(s);drawLegs();autoKm()});
+suggester($("sHome"),$("hSugg"),s=>{S.settings.home=s;save();drawHome()});
+
+function drawLegs(){
+ const home=S.settings.home;
+ const rows=[];
+ rows.push(`<div class="leg"><i class="home">⌂</i><span>${home?esc(short(home.label)):"Home not set — add it in Settings ⚙"}</span></div>`);
+ stops.forEach((s,i)=>rows.push(`<div class="leg"><i style="background:var(--wc)">${i+1}</i><span>${esc(short(s.label))}</span><button type="button" data-rm="${i}" aria-label="Remove stop">✕</button></div>`));
+ if(stops.length)rows.push(`<div class="leg"><i class="home">⌂</i><span>Back home</span></div>`);
+ $("legs").innerHTML=rows.join("");
+}
+$("legs").addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if(!b)return;stops.splice(+b.dataset.rm,1);drawLegs();stops.length?autoKm():($("hKm").value="")});
+
+async function routeKm(pts){
+ const coords=pts.map(p=>p.lon.toFixed(6)+","+p.lat.toFixed(6)).join(";");
+ const r=await fetch("https://router.project-osrm.org/route/v1/driving/"+coords+"?overview=false");
+ if(!r.ok)throw new Error("route");const j=await r.json();
+ if(j.code!=="Ok"||!j.routes||!j.routes[0])throw new Error("route");
+ return j.routes[0].distance/1000;
+}
+async function autoKm(){
+ if(!stops.length)return;
+ const home=S.settings.home;
+ if(!home){say("tMsg","Add your home address in Settings ⚙ so I can work out the round trip.","bad");return}
+ $("calcKm").disabled=true;say("tMsg","Working out the drive…","stay");
+ try{const km=await routeKm([home,...stops,home]);$("hKm").value=Math.round(km*10)/10;say("tMsg","Round trip by road: "+fmtKm(km)+" km. You can change it if you took another way.","ok")}
+ catch(e){say("tMsg","Couldn't reach the map service — check signal, or type the km yourself.","bad")}
+ $("calcKm").disabled=false;
+}
+$("calcKm").onclick=()=>stops.length?autoKm():say("tMsg","Add the places you drove to first.","bad");
+
+/* ---------- hours form ---------- */
+function resetH(){hEdit=null;stops=[];drawLegs();$("hHrs").value="";$("hKm").value="";$("hNote").value="";$("hTitle").textContent="Log a day";$("hSave").textContent="Save";$("hCancel").hidden=true;$("tMsg").textContent=""}
+$("hCancel").onclick=resetH;
+$("fH").addEventListener("submit",e=>{e.preventDefault();
+ if(!hBiz)return say("hMsg","Pick a business first.","bad");
+ const hours=Number($("hHrs").value)||0,km=Number($("hKm").value)||0;
+ if(!$("hDate").value)return say("hMsg","Pick a date.","bad");
+ if(hours<0||hours>24)return say("hMsg","Hours must be between 0 and 24.","bad");
+ if(!hours&&!km)return say("hMsg","Enter hours, km or both.","bad");
+ const id=hEdit||newId(),old=S.entries.find(x=>x.id===id);
+ const doc={id,biz:hBiz,date:$("hDate").value,hours,km,stops:stops.map(s=>({label:s.label,lat:s.lat,lon:s.lon})),note:$("hNote").value.trim(),ts:old?old.ts:Date.now()};
+ S.entries=S.entries.filter(x=>x.id!==id).concat(doc);
+ if(!save())return say("hMsg","Couldn't save on this phone — storage is full or blocked.","bad");
+ say("hMsg",(hEdit?"Updated: ":"Saved: ")+[hours?fmtH(hours)+" h":"",km?fmtKm(km)+" km":""].filter(Boolean).join(", ")+" for "+bizOf(hBiz).name+".","ok");
+ if(!doc.date.startsWith(ym))ym=doc.date.slice(0,7);
+ resetH();render();
+});
+
+/* ---------- wins form ---------- */
+function resetW(){wEdit=null;wBiz=null;wTyp=null;mark($("wBiz"),"");mark($("wTyp"),"");$("wClient").value="";$("wVal").value="";$("wDate").value=today();$("wTitle").textContent="Add a win";$("wSave").textContent="Save win";$("wCancel").hidden=true}
+$("wCancel").onclick=resetW;
+$("fW").addEventListener("submit",e=>{e.preventDefault();
+ if(!wTyp)return say("wMsg","Pick new job or 3-year agreement.","bad");
+ if(!wBiz)return say("wMsg","Pick a business.","bad");
+ const client=$("wClient").value.trim();if(!client)return say("wMsg","Enter the client name.","bad");
+ if(!$("wDate").value)return say("wMsg","Pick the date.","bad");
+ const id=wEdit||newId();
+ const doc={id,type:wTyp,biz:wBiz,client,date:$("wDate").value,value:Number($("wVal").value)||0,ts:Date.now()};
+ S.wins=S.wins.filter(x=>x.id!==id).concat(doc);
+ if(!save())return say("wMsg","Couldn't save on this phone.","bad");
+ say("wMsg",(wEdit?"Updated ":"Saved ")+client+".","ok");
+ if(!doc.date.startsWith(ym))ym=doc.date.slice(0,7);
+ resetW();render();
+});
+
+/* ---------- list edit / delete ---------- */
+function listActs(el,coll,edit){el.addEventListener("click",e=>{
+ const ed=e.target.closest("[data-ed]"),del=e.target.closest("[data-del]");
+ if(ed)edit(ed.dataset.ed);
+ if(del){if(!del.classList.contains("arm")){del.classList.add("arm");del.textContent="Tap to confirm";setTimeout(()=>{del.classList.remove("arm");del.textContent="Delete"},3000);return}
+  S[coll]=S[coll].filter(x=>x.id!==del.dataset.del);save();render()}})}
+listActs($("hList"),"entries",id=>{const e=S.entries.find(x=>x.id===id);if(!e)return;hEdit=id;hBiz=e.biz;mark($("hBiz"),e.biz);$("hDate").value=e.date;$("hHrs").value=e.hours||"";$("hKm").value=e.km||"";$("hNote").value=e.note||"";stops=(e.stops||[]).slice();drawLegs();$("hTitle").textContent="Edit day";$("hSave").textContent="Update";$("hCancel").hidden=false;window.scrollTo({top:0,behavior:"smooth"})});
+listActs($("wList"),"wins",id=>{const w=S.wins.find(x=>x.id===id);if(!w)return;wEdit=id;wBiz=w.biz;wTyp=w.type;mark($("wBiz"),w.biz);mark($("wTyp"),w.type);$("wClient").value=w.client;$("wDate").value=w.date;$("wVal").value=w.value||"";$("wTitle").textContent="Edit win";$("wSave").textContent="Update win";$("wCancel").hidden=false;window.scrollTo({top:0,behavior:"smooth"})});
+
+/* ---------- settings ---------- */
+function drawHome(){const h=S.settings.home;$("homeSet").textContent=h?"Saved: "+h.label:"Not set yet.";drawLegs()}
+$("setBtn").onclick=()=>{$("sName").value=S.settings.name||"";$("sRate").value=S.settings.rate;drawHome();$("sheet").hidden=false};
+$("sheet").addEventListener("click",e=>{if(e.target===$("sheet"))closeSet()});
+function closeSet(){S.settings.name=$("sName").value.trim();const r=Number($("sRate").value);if(r>=0&&$("sRate").value!=="")S.settings.rate=r;save();$("sheet").hidden=true;render()}
+$("fS").addEventListener("submit",e=>{e.preventDefault();closeSet()});
+
+/* ---------- PDF ---------- */
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement("script");s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
+async function imgData(url){try{const r=await fetch(url,{mode:"cors"});if(!r.ok)return null;const b=await r.blob();
+ const bmp=await createImageBitmap(b);const c=document.createElement("canvas");c.width=bmp.width;c.height=bmp.height;c.getContext("2d").drawImage(bmp,0,0);
+ return {d:c.toDataURL("image/png"),w:bmp.width,h:bmp.height}}catch(e){return null}}
+$("pdfBtn").addEventListener("click",async()=>{
+ $("pdfBtn").disabled=true;say("rMsg","Building the PDF…","stay");
+ try{
+  if(!window.jspdf)await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+  if(!window.jspdf.jsPDF.API.autoTable)await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js");
+  const logos=await Promise.all(BIZ.map(b=>imgData(b.logo)));
+  const {jsPDF}=window.jspdf,doc=new jsPDF({unit:"mm",format:"a4"});
+  const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+  const t=totals(),rate=Number(S.settings.rate)||0,mw=mW().slice().reverse(),me=mE().slice().reverse();
+  const H=BIZ.reduce((s,b)=>s+t[b.id].h,0),K=BIZ.reduce((s,b)=>s+t[b.id].km,0);
+  // header band
+  doc.setFillColor(22,24,26);doc.rect(0,0,210,30,"F");
+  BIZ.forEach((b,i)=>{const cx=35+i*70,lg=logos[i];
+   if(lg){const maxW=52,maxH=14,s=Math.min(maxW/lg.w,maxH/lg.h);const w=lg.w*s,h=lg.h*s;doc.addImage(lg.d,"PNG",cx-w/2,15-h/2,w,h)}
+   else{doc.setTextColor(255);doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text(b.name,cx,17,{align:"center"})}
+   doc.setFillColor(...rgb(b.c));doc.rect(i*70,30,70,2.2,"F")});
+  doc.setTextColor(22,24,26);doc.setFont("helvetica","bold");doc.setFontSize(20);doc.text("Monthly work report",14,46);
+  doc.setFont("helvetica","normal");doc.setFontSize(12);doc.setTextColor(90);doc.text([S.settings.name,monName()].filter(Boolean).join("  ·  "),14,53);
+  let y=63;
+  const head=(s,col)=>{if(y>262){doc.addPage();y=20}if(col){doc.setFillColor(...rgb(col));doc.rect(14,y-3.6,3.2,3.6,"F")}doc.setTextColor(22,24,26);doc.setFont("helvetica","bold");doc.setFontSize(12.5);doc.text(s,col?19.5:14,y);y+=3};
+  const tbl=(hd,body,o={})=>{doc.autoTable({startY:y,head:[hd],body,theme:"striped",headStyles:{fillColor:[22,24,26],textColor:255},styles:{fontSize:9.5,cellPadding:2.2},margin:{left:14,right:14},...o});y=doc.lastAutoTable.finalY+10};
+  const bold=s=>({content:s,styles:{fontStyle:"bold"}});
+  head("Hours & mileage by business");
+  tbl(["Business","Hours","Km","Mileage"],[...BIZ.map(b=>[b.name,fmtH(t[b.id].h),fmtKm(t[b.id].km),money(t[b.id].km*rate)]),[bold("Total"),bold(fmtH(H)),bold(fmtKm(K)),bold(money(K*rate))]],{columnStyles:{1:{halign:"right"},2:{halign:"right"},3:{halign:"right"}}});
+  doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.setTextColor(110);doc.text("Mileage at "+money(rate)+" per km.",14,y-6);
+  head("New jobs won & 3-year agreements signed");
+  if(mw.length)tbl(["Date","Client","Business","Type","Value"],[...mw.map(w=>[niceDate(w.date),w.client,bizOf(w.biz).name,typOf(w.type),money0(w.value)]),[{content:"Total",colSpan:4,styles:{fontStyle:"bold"}},bold(money0(mw.reduce((s,w)=>s+(Number(w.value)||0),0)))]],{columnStyles:{4:{halign:"right"}}});
+  else{doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(90);doc.text("None this month.",14,y+4);y+=14}
+  BIZ.forEach(b=>{const rows=me.filter(e=>e.biz===b.id);head(b.name+" — daily log ("+fmtH(t[b.id].h)+" h, "+fmtKm(t[b.id].km)+" km)",b.c);
+   if(rows.length)tbl(["Date","Hours","Km","Trip / note"],rows.map(e=>[niceDate(e.date),fmtH(e.hours),e.km?fmtKm(e.km):"",[(e.stops||[]).map(s=>short(s.label)).join(" > "),e.note].filter(Boolean).join(" — ")]),{columnStyles:{0:{cellWidth:28},1:{cellWidth:16,halign:"right"},2:{cellWidth:16,halign:"right"}},headStyles:{fillColor:rgb(b.c),textColor:b.on==="#fff"?255:20}});
+   else{doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(90);doc.text("No hours this month.",14,y+4);y+=14}});
+  const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(130);doc.text("Page "+i+" of "+n,196,290,{align:"right"})}
+  doc.save("Work report "+monName()+".pdf");
+  say("rMsg","PDF downloaded.","ok");
+ }catch(e){console.error(e);say("rMsg","Couldn't build the PDF — check signal and try again.","bad")}
+ $("pdfBtn").disabled=false;
+});
+
+drawLegs();render();
+if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+}
+</script>
+</body>
+</html>
