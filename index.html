@@ -266,7 +266,7 @@ a.step{background:#d97757;color:#fff}
  </div>
  <div class="card sumcard" style="margin-top:14px">
   <h2>Hawk invoices</h2>
-  <div class="note" style="margin-top:0">Sends this month's Hawk and WashCo hours and km to Claude, who drafts HSG - Hours and WSH - Hours in Xero for your sign-off.</div>
+  <div class="note" style="margin-top:0">Sends this month's salaries, km and commission to Claude, who drafts your Hawk Services Group invoice in Xero for your sign-off.</div>
   <ol class="steps"><li><button type="button" id="invBtn" class="step">1 · Copy invoice details</button></li>
   <li><a class="step" href="https://claude.ai/new" target="_blank" rel="noopener">2 · Open Claude &amp; paste</a></li></ol>
   <div class="msg" id="iMsg"></div>
@@ -312,7 +312,7 @@ let TH=0,HALF=1; // yearly sales threshold (from 1 Jan) and the rate multiplier 
 function loadComm(){const c=S.comm||{};CATS=(c.c||[]).map(([id,name,sub,w,a])=>({id,name,sub,w,a}));EXCL=c.x||[];TH=Number(c.t)||0;HALF=c.h!=null?Number(c.h):1}
 const catOf=id=>CATS.find(c=>c.id===id)||{id,name:id||"—",sub:"",w:0,a:0};
 function decodeSetup(txt){const t=String(txt||"").trim().replace(/^.*#setup=/,"").replace(/^WH1:/,"");
- const d=JSON.parse(decodeURIComponent(atob(t)));if(!(Array.isArray(d.c)&&Array.isArray(d.x))&&d.t==null)throw new Error("bad");return d}
+ const d=JSON.parse(decodeURIComponent(atob(t)));if(!(Array.isArray(d.c)&&Array.isArray(d.x))&&d.t==null&&!d.s)throw new Error("bad");return d}
 const norm=x=>String(x||"").toLowerCase().replace(/&/g," and ").replace(/[^a-z0-9 ]/g," ").replace(/\b(ltd|limited|inc|the|nz|new zealand)\b/g," ").replace(/\s+/g," ").trim();
 function exclMatch(client){const c=norm(client);if(c.length<3)return null;
  for(const [n,am,nat] of EXCL){const k=norm(n);if(!k)continue;if(c===k||c.includes(k)||(k.includes(c)&&c.length>=5))return {name:n,am,nat:!!nat}}return null}
@@ -645,13 +645,29 @@ function loadSum(){$("sumTxt").value=(S.summaries&&S.summaries[ym])||""}
 $("sumTxt").addEventListener("input",()=>{S.summaries=S.summaries||{};S.summaries[ym]=$("sumTxt").value;save()});
 
 /* ---------- Hawk invoice details for Claude ---------- */
-function invoiceText(){const t=totals(),rate=Number(S.settings.rate)||0,me=mE().slice().reverse();
+function invoiceText(){const t=totals(),rate=Number(S.settings.rate)||0,me=mE().slice().reverse(),mw=mW().slice().reverse();
  const [y,m]=ym.split("-").map(Number),last=new Date(y,m,0),due=new Date(y,m,20);
  const d=x=>x.getDate()+" "+MN[x.getMonth()]+" "+x.getFullYear();
- const part=(id,code)=>{const rows=me.filter(e=>e.biz===id);return code+" - Hours: "+fmtH(t[id].h)+" h · Vehicle reimbursements - "+code+": "+fmtKm(t[id].km)+" km @ "+money(rate)+"/km\n"+
-  (rows.length?rows.map(e=>"  "+niceDate(e.date)+": "+fmtH(e.hours)+" h"+(e.km?", "+fmtKm(e.km)+" km":"")+(e.note?" — "+e.note:"")).join("\n"):"  (no entries)")};
- return "Please draft my Hawk invoices for "+monName()+" in Xero (Work Hours app figures). Date them "+d(last)+", due "+d(due)+". Check for existing drafts first and update them rather than creating new ones. Don't approve until I sign off.\n\n"+
-  part("hk","HSG")+"\n\n"+part("wc","WSH")+"\n\nKm rate: "+money(rate)+"/km (No GST).";}
+ const sal=(S.comm&&S.comm.s)||null;
+ const kmLine=id=>fmtKm(t[id].km)+" km @ "+money(rate)+" = "+money(r2(t[id].km*rate));
+ const daily=id=>{const rows=me.filter(e=>e.biz===id);return rows.length?rows.map(e=>"  "+niceDate(e.date)+": "+fmtH(e.hours)+" h"+(e.km?", "+fmtKm(e.km)+" km":"")+(e.note?" — "+e.note:"")).join("\n"):"  (no entries)"};
+ if(!sal){ // old hours-based invoices
+  const part=(id,code)=>code+" - Hours: "+fmtH(t[id].h)+" h · Vehicle reimbursements - "+code+": "+fmtKm(t[id].km)+" km @ "+money(rate)+"/km\n"+daily(id);
+  return "Please draft my Hawk invoices for "+monName()+" in Xero (Work Hours app figures). Date them "+d(last)+", due "+d(due)+". Check for existing drafts first and update them rather than creating new ones. Don't approve until I sign off.\n\n"+part("hk","HSG")+"\n\n"+part("wc","WSH")+"\n\nKm rate: "+money(rate)+"/km (No GST).";}
+ const wcS=r2(sal.wc/12),hkS=r2(sal.hk/12),comm=r2(mw.reduce((s,w)=>s+commOf(w).amt,0));
+ const ks=Number(sal.ks)||0,acc=Number(sal.acc)||0,wcKS=r2(wcS*ks),hkKS=r2(hkS*ks),wcA=r2(wcS*acc),hkA=r2(hkS*acc);
+ const pc=x=>+(x*100).toFixed(2)+"%",per100=x=>"$"+(x*100).toFixed(2)+" per $100";
+ const extra=(name,sAmt,k,a)=>(ks?"   "+name+" – KiwiSaver employer contribution ("+pc(ks)+" of "+money(sAmt)+"): "+money(k)+" + GST\n":"")+(acc?"   "+name+" – ACC levy, office admin ("+per100(acc)+" of "+money(sAmt)+"): "+money(a)+" + GST\n":"");
+ const wcK=r2(t.wc.km*rate),hkK=r2(t.hk.km*rate),gstable=r2(wcS+hkS+comm+wcKS+hkKS+wcA+hkA),gst=r2(gstable*0.15),noG=r2(wcK+hkK);
+ return "Please draft my Hawk Services Group invoice for "+monName()+" in Xero (Work Hours app figures). One invoice, dated "+d(last)+", due "+d(due)+". Check for an existing draft first and update it rather than creating a new one. Don't approve until I sign off.\n\n"+
+  "1. WashCo – salary ("+money0(sal.wc)+" ÷ 12): "+money(wcS)+" + GST\n"+extra("WashCo",wcS,wcKS,wcA)+
+  "2. WashCo – vehicle reimbursement: "+kmLine("wc")+" (No GST)\n"+
+  "3. Hawk – salary ("+money0(sal.hk)+" ÷ 12): "+money(hkS)+" + GST\n"+extra("Hawk",hkS,hkKS,hkA)+
+  "4. Hawk – vehicle reimbursement: "+kmLine("hk")+" (No GST)\n"+
+  "5. Hawk – commission: "+money(comm)+" + GST\n\n"+
+  "Subtotal "+money(r2(gstable+noG))+" · GST "+money(gst)+" · Total "+money(r2(gstable+noG+gst))+"\n\n"+
+  "Commission wins:\n"+(mw.length?mw.map(w=>{const c=commOf(w);return "  "+niceDate(w.date)+": "+w.client+", "+typOf(w.type)+", "+catOf(w.cat).name+", "+money0(w.value)+" → "+money(c.amt)+(c.half?" (part at half rate)":"")+(c.why?" ("+c.why+")":"")}).join("\n"):"  (none this month)")+
+  "\n\nWashCo km by day:\n"+daily("wc")+"\n\nHawk km by day:\n"+daily("hk");}
 $("invBtn").addEventListener("click",async()=>{const txt=invoiceText();
  try{await navigator.clipboard.writeText(txt);$("invFallback").hidden=true;say("iMsg","Copied. Open Claude and paste it in.","ok")}
  catch(e){const f=$("invFallback");f.value=txt;f.hidden=false;f.focus();f.select();say("iMsg","Couldn't copy automatically — the details are selected below, copy them yourself.","stay")}});
