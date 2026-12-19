@@ -727,22 +727,36 @@ $("pdfBtn").addEventListener("click",async()=>{
    doc.setFillColor(...rgb(b.c));doc.rect(i*70,30,70,2.2,"F")});
   doc.setTextColor(22,24,26);doc.setFont("helvetica","bold");doc.setFontSize(20);doc.text("Monthly work report",14,46);
   doc.setFont("helvetica","normal");doc.setFontSize(12);doc.setTextColor(90);doc.text([S.settings.name,monName()].filter(Boolean).join("  ·  "),14,53);
-  let y=63;
-  const sumText=((S.summaries&&S.summaries[ym])||"").replace(/\*\*|^#+\s*/gm,"").trim();
-  if(sumText){doc.setTextColor(22,24,26);doc.setFont("helvetica","bold");doc.setFontSize(12.5);doc.text("Summary",14,y);y+=6;
-   doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(40);
-   sumText.split(/\n+/).forEach(par=>{doc.splitTextToSize(par.trim(),182).forEach(ln=>{if(y>280){doc.addPage();y=20}doc.text(ln,14,y);y+=4.8});y+=2.4});y+=6}
+  let y=62;
   const head=(s,col)=>{if(y>262){doc.addPage();y=20}if(col){doc.setFillColor(...rgb(col));doc.rect(14,y-3.6,3.2,3.6,"F")}doc.setTextColor(22,24,26);doc.setFont("helvetica","bold");doc.setFontSize(12.5);doc.text(s,col?19.5:14,y);y+=3};
   const tbl=(hd,body,o={})=>{doc.autoTable({startY:y,head:[hd],body,theme:"striped",headStyles:{fillColor:[22,24,26],textColor:255},styles:{fontSize:9.5,cellPadding:2.2},margin:{left:14,right:14},...o});y=doc.lastAutoTable.finalY+10};
   const bold=s=>({content:s,styles:{fontStyle:"bold"}});
-  head("Hours & mileage by business");
-  tbl(["Business","Hours","Km","Mileage"],[...BIZ.map(b=>[b.name,fmtH(t[b.id].h),fmtKm(t[b.id].km),money(t[b.id].km*rate)]),[bold("Total"),bold(fmtH(H)),bold(fmtKm(K)),bold(money(K*rate))]],{columnStyles:{1:{halign:"right"},2:{halign:"right"},3:{halign:"right"}}});
-  doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.setTextColor(110);doc.text("Mileage at "+money(rate)+" per km."+(mL().length?"  Lorie's Purple Strike hours are shown separately below.":""),14,y-6);
-  head("Hawk Services Group — wins & commission",BIZ[1].c);
-  if(mw.length)tbl(["Date","Client","Client type","Work","Value","Rate","Commission"],[...mw.map(w=>{const c=commOf(w);return [niceDate(w.date),w.client,catOf(w.cat).name,typOf(w.type),money0(w.value),c.why?"—":+(c.rate*100).toFixed(1)+"%",money(c.amt)+(c.half?"\n(half rate past "+money0(TH)+" for the year)":"")+(c.ded?"\n(less "+money(c.ded)+")":"")+(c.why?"\n"+c.why:"")]}),[{content:"Total",colSpan:4,styles:{fontStyle:"bold"}},bold(money0(mw.reduce((s,w)=>s+(Number(w.value)||0),0))),"",bold(money(mw.reduce((s,w)=>s+commOf(w).amt,0)))]],{columnStyles:{4:{halign:"right"},5:{halign:"right"},6:{halign:"right"}},styles:{fontSize:8.5,cellPadding:2}});
-  else{doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(90);doc.text("None this month.",14,y+4);y+=14}
-  {const yr=ym.slice(0,4),ytd=S.wins.filter(w=>w.date.startsWith(yr)&&w.date.slice(0,7)<=ym);doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(22,24,26);
-   doc.text("Commission this month: "+money(mw.reduce((s,w)=>s+commOf(w).amt,0))+"     Year to date "+yr+": "+money(ytd.reduce((s,w)=>s+commOf(w).amt,0)),14,y-4);y+=6}
+  // ---- page 1: at a glance ----
+  const ml=mL(),LH=ml.reduce((s,e)=>s+(Number(e.hours)||0),0),mC=mw.reduce((s,w)=>s+commOf(w).amt,0);
+  const tile=(x,w,col,label,big,sub)=>{doc.setFillColor(246,246,244);doc.rect(x,y,w,30,"F");doc.setFillColor(...rgb(col));doc.rect(x,y,w,2.2,"F");
+   doc.setTextColor(90);doc.setFont("helvetica","normal");doc.setFontSize(9);doc.text(label,x+4,y+8);
+   doc.setTextColor(22,24,26);doc.setFont("helvetica","bold");doc.setFontSize(22);doc.text(big,x+4,y+19);
+   doc.setTextColor(90);doc.setFont("helvetica","normal");doc.setFontSize(9);doc.text(sub,x+4,y+26)};
+  const tw=(182-6)/3;
+  [["wc","WashCo"],["hk","Hawk Services Group"],["ps","Purple Strike (Ben)"]].forEach(([id,label],i)=>tile(14+i*(tw+3),tw,BIZ.find(b=>b.id===id).c,label,fmtH(t[id].h)+" h",fmtKm(t[id].km)+" km"));
+  y+=34;
+  const tw2=(182-3)/2;
+  tile(14,tw2,"#d9a7cf","Lorie — Purple Strike",fmtH(LH)+" h",ml.length+" days");
+  tile(14+tw2+3,tw2,"#cdde66","Hawk commission",money0(mC),mw.length+" win"+(mw.length===1?"":"s")+" this month");
+  y+=42;
+  head("Hours & mileage");
+  tbl(["","Hours","Km","Mileage"],[...BIZ.map(b=>[b.name,fmtH(t[b.id].h),fmtKm(t[b.id].km),money(t[b.id].km*rate)]),[bold("Total (Ben)"),bold(fmtH(H)),bold(fmtKm(K)),bold(money(K*rate))]],{styles:{fontSize:10.5,cellPadding:2.6},columnStyles:{1:{halign:"right"},2:{halign:"right"},3:{halign:"right"}}});
+  doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.setTextColor(110);doc.text("Mileage at "+money(rate)+" per km.",14,y-6);
+  head("Hawk wins & commission",BIZ[1].c);
+  if(mw.length)tbl(["Date","Client","Value","Commission"],[...mw.map(w=>{const c=commOf(w);return [niceDate(w.date),w.client+"\n"+catOf(w.cat).name+" · "+typOf(w.type),money0(w.value),money(c.amt)+(c.half?"\n(part at half rate)":"")+(c.why?"\n"+c.why:"")]}),[bold("Total"),"",bold(money0(mw.reduce((s,w)=>s+(Number(w.value)||0),0))),bold(money(mC))]],{styles:{fontSize:10,cellPadding:2.6},columnStyles:{0:{cellWidth:26},2:{halign:"right"},3:{halign:"right"}}});
+  else{doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(90);doc.text("No wins this month.",14,y+4);y+=14}
+  {const yr=ym.slice(0,4),ytd=S.wins.filter(w=>w.date.startsWith(yr)&&w.date.slice(0,7)<=ym);doc.setFont("helvetica","normal");doc.setFontSize(9);doc.setTextColor(90);
+   doc.text("Commission year to date "+yr+": "+money(ytd.reduce((s,w)=>s+commOf(w).amt,0)),14,y-5)}
+  // ---- page 2 onwards: summary and daily logs ----
+  doc.addPage();y=20;
+  const sumText=((S.summaries&&S.summaries[ym])||"").replace(/\*\*|^#+\s*/gm,"").trim();
+  if(sumText){head("Month summary");y+=4;doc.setFont("helvetica","normal");doc.setFontSize(10.5);doc.setTextColor(40);
+   sumText.split(/\n+/).forEach(par=>{doc.splitTextToSize(par.trim(),182).forEach(ln=>{if(y>280){doc.addPage();y=20}doc.text(ln,14,y);y+=5.2});y+=3});y+=6}
   BIZ.forEach(b=>{const rows=me.filter(e=>e.biz===b.id);head(b.name+" — daily log ("+fmtH(t[b.id].h)+" h, "+fmtKm(t[b.id].km)+" km)",b.c);
    if(rows.length)tbl(["Date","Hours","Km","Trip / note"],rows.map(e=>[niceDate(e.date),fmtH(e.hours),e.km?fmtKm(e.km):"",[(e.stops||[]).map(s=>short(s.label)).join(" > "),e.note].filter(Boolean).join(" — ")]),{columnStyles:{0:{cellWidth:28},1:{cellWidth:16,halign:"right"},2:{cellWidth:16,halign:"right"}},headStyles:{fillColor:rgb(b.c),textColor:b.on==="#fff"?255:20}});
    else{doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(90);doc.text("No hours this month.",14,y+4);y+=14}});
