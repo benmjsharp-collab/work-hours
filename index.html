@@ -513,7 +513,8 @@ function renderRep(){
  BIZ.forEach(b=>{const rows=me.filter(e=>e.biz===b.id);h+=`<h3 style="--c:${b.c}"><i></i>${esc(b.name)} — daily log</h3>`+(rows.length?`<table><thead><tr><th>Date</th><th class="n">Hrs</th><th class="n">Km</th><th>Trip / note</th></tr></thead><tbody>`+
   rows.map(e=>`<tr><td style="white-space:nowrap">${esc(niceDate(e.date))}</td><td class="n">${fmtH(e.hours)}</td><td class="n">${e.km?fmtKm(e.km):""}</td><td>${esc([(e.stops||[]).map(s=>short(s.label)).join(" → "),e.note].filter(Boolean).join(" — "))}</td></tr>`).join("")+`</tbody></table>`:`<div class="empty">No hours.</div>`)});
  const ml=mL().slice().reverse(),LH=ml.reduce((s,e)=>s+(Number(e.hours)||0),0);
- h+=`<h3 style="--c:#d9a7cf"><i></i>Lorie — Purple Strike (${fmtH(LH)} h)</h3>`+(ml.length?`<table><thead><tr><th>Date</th><th class="n">Hrs</th><th>Note</th></tr></thead><tbody>`+ml.map(e=>`<tr><td style="white-space:nowrap">${esc(niceDate(e.date))}</td><td class="n">${fmtH(e.hours)}</td><td>${esc(e.note||"")}</td></tr>`).join("")+`<tr class="sum"><td>Total</td><td class="n">${fmtH(LH)}</td><td></td></tr></tbody></table>`:`<div class="empty">No hours.</div>`);
+ const LK=ml.reduce((s,e)=>s+(Number(e.km)||0),0);
+ h+=`<h3 style="--c:#d9a7cf"><i></i>Lorie — Purple Strike (${fmtH(LH)} h${LK?", "+fmtKm(LK)+" km":""})</h3>`+(ml.length?`<table><thead><tr><th>Date</th><th class="n">Hrs</th><th class="n">Km</th><th>Note</th></tr></thead><tbody>`+ml.map(e=>`<tr><td style="white-space:nowrap">${esc(niceDate(e.date))}</td><td class="n">${fmtH(e.hours)}</td><td class="n">${e.km?fmtKm(e.km):""}</td><td>${esc(e.note||"")}</td></tr>`).join("")+`<tr class="sum"><td>Total</td><td class="n">${fmtH(LH)}</td><td class="n">${LK?fmtKm(LK):""}</td><td></td></tr></tbody></table>`:`<div class="empty">No hours.</div>`);
  $("rep").innerHTML=h;
 }
 
@@ -757,7 +758,7 @@ $("pdfBtn").addEventListener("click",async()=>{
   [["wc","WashCo"],["hk","Hawk Services Group"],["ps","Purple Strike (Ben)"]].forEach(([id,label],i)=>tile(14+i*(tw+3),tw,BIZ.find(b=>b.id===id).c,label,fmtH(t[id].h)+" h",fmtKm(t[id].km)+" km"));
   y+=34;
   const tw2=(182-3)/2;
-  tile(14,tw2,"#d9a7cf","Lorie — Purple Strike",fmtH(LH)+" h",ml.length+" days");
+  const LK=ml.reduce((s,e)=>s+(Number(e.km)||0),0);tile(14,tw2,"#d9a7cf","Lorie — Purple Strike",fmtH(LH)+" h",new Set(ml.map(e=>e.date)).size+" days worked"+(LK?" · "+fmtKm(LK)+" km":""));
   tile(14+tw2+3,tw2,"#cdde66","Hawk commission",money0(mC),mw.length+" win"+(mw.length===1?"":"s")+" this month");
   y+=42;
   head("Hours & mileage");
@@ -776,8 +777,8 @@ $("pdfBtn").addEventListener("click",async()=>{
   BIZ.forEach(b=>{const rows=me.filter(e=>e.biz===b.id);head(b.name+" — daily log ("+fmtH(t[b.id].h)+" h, "+fmtKm(t[b.id].km)+" km)",b.c);
    if(rows.length)tbl(["Date","Hours","Km","Trip / note"],rows.map(e=>[niceDate(e.date),fmtH(e.hours),e.km?fmtKm(e.km):"",[(e.stops||[]).map(s=>short(s.label)).join(" > "),e.note].filter(Boolean).join(" — ")]),{columnStyles:{0:{cellWidth:28},1:{cellWidth:16,halign:"right"},2:{cellWidth:16,halign:"right"}},headStyles:{fillColor:rgb(b.c),textColor:b.on==="#fff"?255:20}});
    else{doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(90);doc.text("No hours this month.",14,y+4);y+=14}});
-  {const ml=mL().slice().reverse();if(ml.length){const LH=ml.reduce((s,e)=>s+(Number(e.hours)||0),0);head("Lorie — Purple Strike ("+fmtH(LH)+" h)","#d9a7cf");
-   tbl(["Date","Hours","Note"],[...ml.map(e=>[niceDate(e.date),fmtH(e.hours),e.note||""]),[bold("Total"),bold(fmtH(LH)),""]],{columnStyles:{0:{cellWidth:28},1:{cellWidth:16,halign:"right"}},headStyles:{fillColor:[162,34,141],textColor:255}})}}
+  {const ml=mL().slice().reverse();if(ml.length){const LH=ml.reduce((s,e)=>s+(Number(e.hours)||0),0);const LK=ml.reduce((s,e)=>s+(Number(e.km)||0),0);head("Lorie — Purple Strike ("+fmtH(LH)+" h"+(LK?", "+fmtKm(LK)+" km":"")+")","#d9a7cf");
+   tbl(["Date","Hours","Km","Note"],[...ml.map(e=>[niceDate(e.date),fmtH(e.hours),e.km?fmtKm(e.km):"",e.note||""]),[bold("Total"),bold(fmtH(LH)),bold(LK?fmtKm(LK):""),""]],{columnStyles:{0:{cellWidth:28},1:{cellWidth:16,halign:"right"},2:{cellWidth:16,halign:"right"}},headStyles:{fillColor:[162,34,141],textColor:255}})}}
   const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(130);doc.text("Page "+i+" of "+n,196,290,{align:"right"})}
   doc.save("Work report "+monName()+".pdf");
   say("rMsg","PDF downloaded.","ok");
