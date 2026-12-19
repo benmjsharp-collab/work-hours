@@ -151,6 +151,16 @@ td.n,th.n{text-align:right;white-space:nowrap}
 tr.sum td{font-weight:600;border-bottom:0}
 .note{font-size:13px;color:var(--mute);margin-top:10px}
 
+.notehd{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
+.mic{height:40px;padding:0 14px;border-radius:20px;border:2px solid var(--line);background:var(--bg);font-weight:600;font-size:14.5px;margin-bottom:5px}
+.mic[aria-pressed=true]{background:#c0392b;border-color:#c0392b;color:#fff;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.7}}
+.sumcard{margin-bottom:0}
+.steps{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
+.step{display:flex;align-items:center;justify-content:center;width:100%;height:50px;border-radius:12px;border:0;background:var(--ink);color:var(--bg);font-weight:600;font-size:15.5px;text-decoration:none}
+a.step{background:#d97757;color:#fff}
+.step.plain{height:auto;min-height:50px;padding:8px 14px;text-align:center;background:none;color:var(--mute);border:1px dashed var(--line);font-weight:500}
+.sumtxt{height:180px;margin-top:10px;padding:12px;line-height:1.45}
 /* sheet */
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
 .sheet .card{width:100%;max-width:680px;border-radius:20px 20px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto}
@@ -192,8 +202,9 @@ tr.sum td{font-weight:600;border-bottom:0}
    <div class="msg" id="tMsg"></div>
   </div>
 
-  <label for="hNote">Note (optional)</label>
-  <textarea id="hNote" placeholder="What you worked on"></textarea>
+  <div class="notehd"><label for="hNote">What you got done today</label><button type="button" id="micBtn" class="mic" aria-pressed="false" aria-label="Speak your note">🎤 Speak</button></div>
+  <textarea id="hNote" placeholder="Tap Speak and say what you did, or type it"></textarea>
+  <div class="note" id="micMsg"></div>
   <button class="go" type="submit" id="hSave">Save</button>
   <button class="ghost" type="button" id="hCancel" hidden>Cancel edit</button>
   <div class="msg" id="hMsg" aria-live="polite"></div>
@@ -221,7 +232,17 @@ tr.sum td{font-weight:600;border-bottom:0}
 </section>
 
 <section id="sRep" hidden>
- <div class="card rep" id="rep"></div>
+ <div class="card sumcard">
+  <h2>Month summary</h2>
+  <div class="note" style="margin-top:0">Let Claude write up the month from your daily notes.</div>
+  <ol class="steps"><li><button type="button" id="copyBtn" class="step">1 · Copy notes for Claude</button></li>
+  <li><a class="step" id="openClaude" href="https://claude.ai/new" target="_blank" rel="noopener">2 · Open Claude &amp; paste</a></li>
+  <li><span class="step plain">3 · Copy Claude's answer and paste it below</span></li></ol>
+  <div class="msg" id="cMsg"></div>
+  <textarea id="sumTxt" class="sumtxt" placeholder="Paste Claude's summary here — it goes at the top of the PDF"></textarea>
+  <textarea id="copyFallback" class="sumtxt" hidden readonly></textarea>
+ </div>
+ <div class="card rep" id="rep" style="margin-top:14px"></div>
  <button class="go" type="button" id="pdfBtn">Download PDF report</button>
  <div class="msg" id="rMsg" aria-live="polite"></div>
 </section>
@@ -376,7 +397,7 @@ function render(){
   $("hList").innerHTML=h}
  const mw=mW();
  $("wList").innerHTML=mw.length?mw.map(w=>{const b=bizOf(w.biz);return `<div class="item" style="--c:${b.c}"><div class="t"><b>${esc(w.client)}</b><span>${esc(typOf(w.type))} · ${esc(niceDate(w.date))}</span><div class="acts"><button type="button" data-ed="${esc(w.id)}">Edit</button><button type="button" data-del="${esc(w.id)}">Delete</button></div></div><div class="h">${esc(money0(w.value))}</div></div>`}).join(""):`<div class="empty">No Hawk wins recorded for ${esc(monName())} yet.</div>`;
- renderRep();
+ renderRep();loadSum();
 }
 
 function renderRep(){
@@ -498,6 +519,44 @@ listActs($("hList"),"entries",g=>{const es=S.entries.filter(x=>gid(x)===g);if(!e
  setSel(ids,r);$("hTitle").textContent="Edit day";$("hSave").textContent="Update";$("hCancel").hidden=false;window.scrollTo({top:0,behavior:"smooth"})});
 listActs($("wList"),"wins",id=>{const w=S.wins.find(x=>x.id===id);if(!w)return;wEdit=id;wTyp=w.type;mark($("wTyp"),w.type);$("wClient").value=w.client;$("wDate").value=w.date;$("wVal").value=w.value||"";$("wTitle").textContent="Edit Hawk win";$("wSave").textContent="Update win";$("wCancel").hidden=false;window.scrollTo({top:0,behavior:"smooth"})});
 
+/* ---------- voice note ---------- */
+(()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition,btn=$("micBtn"),ta=$("hNote");
+ if(!SR){btn.addEventListener("click",()=>{ta.focus();$("micMsg").textContent="Tap the 🎤 on your phone's keyboard to speak your note."});return}
+ let rec=null,base="";
+ function stop(){if(rec){try{rec.stop()}catch(e){}}}
+ btn.addEventListener("click",()=>{
+  if(rec){stop();return}
+  rec=new SR();rec.lang="en-NZ";rec.continuous=true;rec.interimResults=true;
+  base=ta.value.trim();
+  rec.onresult=e=>{let fin="",tmp="";for(let i=0;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)fin+=t;else tmp+=t}
+   const said=(fin+tmp).trim();ta.value=(base?base+(/[.!?]$/.test(base)?" ":". "):"")+(said?said.charAt(0).toUpperCase()+said.slice(1):"")};
+  rec.onerror=e=>{$("micMsg").textContent=e.error==="not-allowed"?"Allow the microphone for this app, or tap the 🎤 on your keyboard instead.":"Didn't catch that — try again, or use the 🎤 on your keyboard."};
+  rec.onend=()=>{rec=null;btn.setAttribute("aria-pressed","false");btn.textContent="🎤 Speak";if(ta.value.trim()&&!/[.!?]$/.test(ta.value.trim()))ta.value=ta.value.trim()+"."};
+  try{rec.start();btn.setAttribute("aria-pressed","true");btn.textContent="■ Stop";$("micMsg").textContent="Listening… tap Stop when you're done."}
+  catch(e){rec=null;$("micMsg").textContent="Couldn't start the mic — tap the 🎤 on your keyboard instead."}
+ });
+})();
+
+/* ---------- month summary via Claude ---------- */
+function claudePrompt(){
+ const me=mE().slice().reverse(),mw=mW().slice().reverse();
+ const lines=groups(me).sort((a,b)=>a[0].date.localeCompare(b[0].date)).map(g=>{const e=g[0];
+  const who=g.map(x=>bizOf(x.biz).name+" "+fmtH(x.hours)+" h").join(", ");
+  const trip=(e.stops||[]).map(s=>short(s.label)).join(" > ");
+  return "- "+niceDate(e.date)+" ("+who+")"+(trip?" | drove to: "+trip:"")+(e.note?" | "+e.note:"")});
+ const t=totals();
+ return "Please write my monthly work summary for "+monName()+". I split my time between Purple Strike, Hawk Services Group and WashCo.\n\n"+
+ "Write it as plain text with no markdown symbols (no #, no ** and no bullet characters). Give one short paragraph for each business I worked for, covering what was done, then one line on Hawk jobs won. Keep it under 250 words, factual, and in New Zealand English. Only use what is in my notes.\n\n"+
+ "Hours: "+BIZ.map(b=>b.name+" "+fmtH(t[b.id].h)+" h").join(", ")+".\n\n"+
+ "Daily notes:\n"+(lines.length?lines.join("\n"):"(none)")+"\n\n"+
+ "Hawk jobs won / 3-year agreements:\n"+(mw.length?mw.map(w=>"- "+niceDate(w.date)+": "+w.client+", "+typOf(w.type)+", "+money0(w.value)).join("\n"):"(none)");
+}
+$("copyBtn").addEventListener("click",async()=>{const txt=claudePrompt();
+ try{await navigator.clipboard.writeText(txt);$("copyFallback").hidden=true;say("cMsg","Copied. Now open Claude and paste it in.","ok")}
+ catch(e){const f=$("copyFallback");f.value=txt;f.hidden=false;f.focus();f.select();say("cMsg","Couldn't copy automatically — the notes are selected below, copy them yourself.","stay")}});
+function loadSum(){$("sumTxt").value=(S.summaries&&S.summaries[ym])||""}
+$("sumTxt").addEventListener("input",()=>{S.summaries=S.summaries||{};S.summaries[ym]=$("sumTxt").value;save()});
+
 /* ---------- settings ---------- */
 function drawHome(){const h=S.settings.home;$("homeSet").textContent=h?"Saved: "+h.label:"Not set yet.";drawLegs()}
 $("setBtn").onclick=()=>{$("sName").value=S.settings.name||"";$("sRate").value=S.settings.rate;drawHome();$("sheet").hidden=false};
@@ -529,6 +588,10 @@ $("pdfBtn").addEventListener("click",async()=>{
   doc.setTextColor(22,24,26);doc.setFont("helvetica","bold");doc.setFontSize(20);doc.text("Monthly work report",14,46);
   doc.setFont("helvetica","normal");doc.setFontSize(12);doc.setTextColor(90);doc.text([S.settings.name,monName()].filter(Boolean).join("  ·  "),14,53);
   let y=63;
+  const sumText=((S.summaries&&S.summaries[ym])||"").replace(/\*\*|^#+\s*/gm,"").trim();
+  if(sumText){doc.setTextColor(22,24,26);doc.setFont("helvetica","bold");doc.setFontSize(12.5);doc.text("Summary",14,y);y+=6;
+   doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(40);
+   sumText.split(/\n+/).forEach(par=>{doc.splitTextToSize(par.trim(),182).forEach(ln=>{if(y>280){doc.addPage();y=20}doc.text(ln,14,y);y+=4.8});y+=2.4});y+=6}
   const head=(s,col)=>{if(y>262){doc.addPage();y=20}if(col){doc.setFillColor(...rgb(col));doc.rect(14,y-3.6,3.2,3.6,"F")}doc.setTextColor(22,24,26);doc.setFont("helvetica","bold");doc.setFontSize(12.5);doc.text(s,col?19.5:14,y);y+=3};
   const tbl=(hd,body,o={})=>{doc.autoTable({startY:y,head:[hd],body,theme:"striped",headStyles:{fillColor:[22,24,26],textColor:255},styles:{fontSize:9.5,cellPadding:2.2},margin:{left:14,right:14},...o});y=doc.lastAutoTable.finalY+10};
   const bold=s=>({content:s,styles:{fontStyle:"bold"}});
