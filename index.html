@@ -264,6 +264,14 @@ a.step{background:#d97757;color:#fff}
   <textarea id="sumTxt" class="sumtxt" placeholder="Paste Claude's summary here — it goes at the top of the PDF"></textarea>
   <textarea id="copyFallback" class="sumtxt" hidden readonly></textarea>
  </div>
+ <div class="card sumcard" style="margin-top:14px">
+  <h2>Hawk invoices</h2>
+  <div class="note" style="margin-top:0">Sends this month's Hawk and WashCo hours and km to Claude, who drafts HSG - Hours and WSH - Hours in Xero for your sign-off.</div>
+  <ol class="steps"><li><button type="button" id="invBtn" class="step">1 · Copy invoice details</button></li>
+  <li><a class="step" href="https://claude.ai/new" target="_blank" rel="noopener">2 · Open Claude &amp; paste</a></li></ol>
+  <div class="msg" id="iMsg"></div>
+  <textarea id="invFallback" class="sumtxt" hidden readonly></textarea>
+ </div>
  <div class="card rep" id="rep" style="margin-top:14px"></div>
  <button class="go" type="button" id="pdfBtn">Download PDF report</button>
  <div class="msg" id="rMsg" aria-live="polite"></div>
@@ -635,6 +643,18 @@ $("copyBtn").addEventListener("click",async()=>{const txt=claudePrompt();
  catch(e){const f=$("copyFallback");f.value=txt;f.hidden=false;f.focus();f.select();say("cMsg","Couldn't copy automatically — the notes are selected below, copy them yourself.","stay")}});
 function loadSum(){$("sumTxt").value=(S.summaries&&S.summaries[ym])||""}
 $("sumTxt").addEventListener("input",()=>{S.summaries=S.summaries||{};S.summaries[ym]=$("sumTxt").value;save()});
+
+/* ---------- Hawk invoice details for Claude ---------- */
+function invoiceText(){const t=totals(),rate=Number(S.settings.rate)||0,me=mE().slice().reverse();
+ const [y,m]=ym.split("-").map(Number),last=new Date(y,m,0),due=new Date(y,m,20);
+ const d=x=>x.getDate()+" "+MN[x.getMonth()]+" "+x.getFullYear();
+ const part=(id,code)=>{const rows=me.filter(e=>e.biz===id);return code+" - Hours: "+fmtH(t[id].h)+" h · Vehicle reimbursements - "+code+": "+fmtKm(t[id].km)+" km @ "+money(rate)+"/km\n"+
+  (rows.length?rows.map(e=>"  "+niceDate(e.date)+": "+fmtH(e.hours)+" h"+(e.km?", "+fmtKm(e.km)+" km":"")+(e.note?" — "+e.note:"")).join("\n"):"  (no entries)")};
+ return "Please draft my Hawk invoices for "+monName()+" in Xero (Work Hours app figures). Date them "+d(last)+", due "+d(due)+". Check for existing drafts first and update them rather than creating new ones. Don't approve until I sign off.\n\n"+
+  part("hk","HSG")+"\n\n"+part("wc","WSH")+"\n\nKm rate: "+money(rate)+"/km (No GST).";}
+$("invBtn").addEventListener("click",async()=>{const txt=invoiceText();
+ try{await navigator.clipboard.writeText(txt);$("invFallback").hidden=true;say("iMsg","Copied. Open Claude and paste it in.","ok")}
+ catch(e){const f=$("invFallback");f.value=txt;f.hidden=false;f.focus();f.select();say("iMsg","Couldn't copy automatically — the details are selected below, copy them yourself.","stay")}});
 
 /* ---------- private commission setup ---------- */
 function applySetup(txt,msgId){try{const d=decodeSetup(txt);S.comm={...(S.comm||{}),...d};save();loadComm();drawCats();wCalc();render();
