@@ -177,6 +177,7 @@ a.step{background:#d97757;color:#fff}
 .warn button{margin-top:6px;height:34px;padding:0 12px;border-radius:9px;border:1px solid #c9a227;background:#fff;color:#5a4100;font-size:13px}
 .calc{margin-top:14px;padding:12px;border-radius:12px;background:var(--bg);border:1px dashed var(--line);font-size:14.5px}
 .calc b{font-family:Oswald,sans-serif;font-size:24px;display:block}
+.who{margin-top:6px}
 /* sheet */
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
 .sheet .card{width:100%;max-width:680px;border-radius:20px 20px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto}
@@ -189,6 +190,8 @@ a.step{background:#d97757;color:#fff}
 <section id="sHours">
  <form class="card" id="fH" autocomplete="off">
   <h2 id="hTitle">Log a day</h2>
+  <div class="seg who" id="hWho"><button type="button" data-id="ben" aria-pressed="true">Ben</button><button type="button" data-id="lorie" aria-pressed="false">Lorie</button></div>
+  <div class="note" id="lorieNote" hidden>Lorie's hours go to Purple Strike.</div>
   <div class="row2">
    <div><label for="hDate">Date</label><input type="date" id="hDate" required></div>
    <div><label for="hHrs">Total hours</label><input type="number" id="hHrs" inputmode="decimal" min="0.25" max="24" step="0.25" placeholder="e.g. 8"></div>
@@ -387,6 +390,12 @@ function wCalc(){
  $("wCalc").innerHTML=r.why?`Commission<b>$0</b>${esc(r.why)}`:`Commission at ${+(r.rate*100).toFixed(1)}%<b>${esc(money(r.amt))}</b>${r.ded?`${esc(money(r.gross))} less ${esc(money(r.ded))} already paid`:wTyp==="3yr"?"Paid on the first year's value only":""}${r.half?`<br>Includes ${esc(money(r.half*HALF))} at half rate — your ${esc(String($("wDate").value||today()).slice(0,4))} commission is past ${esc(money0(TH))}`:""}`}
 wCalc();
 
+/* ---------- who (Ben / Lorie) ---------- */
+let who="ben";
+function setWho(w){who=w;mark($("hWho"),w);const L=w==="lorie";$("lorieNote").hidden=!L;
+ $("hBiz").hidden=L;$("hBiz").previousElementSibling.hidden=L;if(L)$("splitBox").hidden=true;else drawSplit()}
+$("hWho").addEventListener("click",e=>{const b=e.target.closest("button");if(b)setWho(b.dataset.id)});
+
 /* ---------- day split ---------- */
 // sel: chosen business ids (in BIZ order); pct: each one's share in 10% steps (whole numbers summing to 10)
 let sel=[],pct=[];
@@ -409,7 +418,7 @@ function presetsFor(n){if(n===2)return [9,8,7,6,5,4,3,2,1].map(a=>[a,10-a]);
  if(n===3)return [[4,3,3],[3,4,3],[3,3,4],[6,2,2],[2,6,2],[2,2,6],[5,3,2],[2,3,5]];return[]}
 $("presets").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;pct=b.dataset.p.split(",").map(Number);drawSplit()});
 function drawSplit(){
- $("splitBox").hidden=sel.length<2;
+ $("splitBox").hidden=who==="lorie"||sel.length<2;
  const hrs=splitHours(),km=splitKm(Number($("hKm").value)||0,hrs),T=total();
  if(sel.length>=2){
   const cur=pct.join(",");
@@ -453,7 +462,9 @@ let ym=today().slice(0,7);
 function shift(n){let [y,m]=ym.split("-").map(Number);m+=n;if(m<1){m=12;y--}if(m>12){m=1;y++}ym=y+"-"+pad(m);render()}
 $("prev").onclick=()=>shift(-1);$("next").onclick=()=>shift(1);
 const monName=()=>{const [y,m]=ym.split("-").map(Number);return MN[m-1]+" "+y};
-const mE=()=>S.entries.filter(e=>e.date.startsWith(ym)).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
+const isL=e=>e.who==="lorie";
+const mL=()=>S.entries.filter(e=>isL(e)&&e.date.startsWith(ym)).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
+const mE=()=>S.entries.filter(e=>!isL(e)&&e.date.startsWith(ym)).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
 const gid=e=>e.grp||e.id;
 function groups(list){const m=new Map();list.forEach(e=>{const k=gid(e);if(!m.has(k))m.set(k,[]);m.get(k).push(e)});
  const ord=Object.fromEntries(BIZ.map((b,i)=>[b.id,i]));return [...m.values()].map(g=>g.sort((a,b)=>ord[a.biz]-ord[b.biz]))}
@@ -465,15 +476,16 @@ function render(){
  $("monLbl").textContent=monName();
  const t=totals(),rate=Number(S.settings.rate)||0;
  const H=BIZ.reduce((s,b)=>s+t[b.id].h,0),K=BIZ.reduce((s,b)=>s+t[b.id].km,0);
- $("tot").innerHTML=BIZ.map(b=>`<div class="tc" style="--c:${b.c}"><small>${esc(b.short||b.name)}</small><span class="num">${fmtH(t[b.id].h)}</span><span>hours</span><span>${fmtKm(t[b.id].km)} km</span></div>`).join("");
+ const LH=mL().reduce((s,e)=>s+(Number(e.hours)||0),0);
+ $("tot").innerHTML=BIZ.map(b=>`<div class="tc" style="--c:${b.c}"><small>${esc(b.short||b.name)}</small><span class="num">${fmtH(t[b.id].h)}</span><span>hours</span><span>${fmtKm(t[b.id].km)} km</span>${b.id==="ps"&&LH?`<span>+ Lorie ${fmtH(LH)} h</span>`:""}</div>`).join("");
  $("allH").textContent=fmtH(H);$("allKm").textContent=fmtKm(K);$("allMi").textContent=money0(K*rate);
- const me=mE();
+ const me=mE().concat(mL()).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
  if(!me.length)$("hList").innerHTML=`<div class="empty">Nothing logged for ${esc(monName())} yet.</div>`;
  else{let h="",last="";groups(me).forEach(g=>{const e=g[0];if(e.date!==last){h+=`<div class="day">${esc(niceDate(e.date))}</div>`;last=e.date}
   const trip=(e.stops||[]).map(s=>short(s.label)).join(" → ");
   const H=g.reduce((s,x)=>s+(Number(x.hours)||0),0),K=g.reduce((s,x)=>s+(Number(x.km)||0),0);
-  const lead=g.length===1?bizOf(e.biz).c:"var(--ink)";
-  const title=g.length===1?esc(bizOf(e.biz).name):"Split day";
+  const lead=isL(e)?"#d9a7cf":g.length===1?bizOf(e.biz).c:"var(--ink)";
+  const title=isL(e)?"Lorie · Purple Strike":g.length===1?esc(bizOf(e.biz).name):"Split day";
   const mini=g.length>1?`<div class="mini">${g.map(x=>`<i style="flex:${(Number(x.hours)||Number(x.km)||1)};background:${bizOf(x.biz).c}"></i>`).join("")}</div>`+g.map(x=>`<div class="gl"><span>${esc(bizOf(x.biz).name)}</span><em>${fmtH(x.hours)} h${x.km?" · "+fmtKm(x.km)+" km":""}</em></div>`).join(""):"";
   h+=`<div class="item" style="--c:${lead}"><div class="t"><b>${title}</b>${mini}${trip?`<span>🚗 ${esc(trip)}</span>`:""}${e.note?`<span>${esc(e.note)}</span>`:""}<div class="acts"><button type="button" data-ed="${esc(gid(e))}">Edit</button><button type="button" data-del="${esc(gid(e))}">Delete</button></div></div><div class="h">${fmtH(H)} h<small>${K?fmtKm(K)+" km":""}</small></div></div>`});
   $("hList").innerHTML=h}
@@ -497,6 +509,8 @@ function renderRep(){
   `<tr class="sum"><td></td><td>Total</td><td></td><td class="n">${esc(money0(mw.reduce((s,w)=>s+(Number(w.value)||0),0)))}</td><td class="n">${esc(money0(mw.reduce((s,w)=>s+commOf(w).amt,0)))}</td></tr></tbody></table>`:`<div class="empty">None this month.</div>`);
  BIZ.forEach(b=>{const rows=me.filter(e=>e.biz===b.id);h+=`<h3 style="--c:${b.c}"><i></i>${esc(b.name)} — daily log</h3>`+(rows.length?`<table><thead><tr><th>Date</th><th class="n">Hrs</th><th class="n">Km</th><th>Trip / note</th></tr></thead><tbody>`+
   rows.map(e=>`<tr><td style="white-space:nowrap">${esc(niceDate(e.date))}</td><td class="n">${fmtH(e.hours)}</td><td class="n">${e.km?fmtKm(e.km):""}</td><td>${esc([(e.stops||[]).map(s=>short(s.label)).join(" → "),e.note].filter(Boolean).join(" — "))}</td></tr>`).join("")+`</tbody></table>`:`<div class="empty">No hours.</div>`)});
+ const ml=mL().slice().reverse(),LH=ml.reduce((s,e)=>s+(Number(e.hours)||0),0);
+ h+=`<h3 style="--c:#d9a7cf"><i></i>Lorie — Purple Strike (${fmtH(LH)} h)</h3>`+(ml.length?`<table><thead><tr><th>Date</th><th class="n">Hrs</th><th>Note</th></tr></thead><tbody>`+ml.map(e=>`<tr><td style="white-space:nowrap">${esc(niceDate(e.date))}</td><td class="n">${fmtH(e.hours)}</td><td>${esc(e.note||"")}</td></tr>`).join("")+`<tr class="sum"><td>Total</td><td class="n">${fmtH(LH)}</td><td></td></tr></tbody></table>`:`<div class="empty">No hours.</div>`);
  $("rep").innerHTML=h;
 }
 
@@ -557,19 +571,19 @@ $("calcKm").onclick=()=>stops.length?autoKm():say("tMsg","Add the places you dro
 function resetH(){hEdit=null;stops=[];drawLegs();$("hHrs").value="";$("hKm").value="";$("hNote").value="";$("hTitle").textContent="Log a day";$("hSave").textContent="Save";$("hCancel").hidden=true;$("tMsg").textContent="";if(sel.length)setSel(sel);else drawSplit()}
 $("hCancel").onclick=resetH;
 $("fH").addEventListener("submit",e=>{e.preventDefault();
- if(!sel.length)return say("hMsg","Tap who the day was for.","bad");
+ if(who!=="lorie"&&!sel.length)return say("hMsg","Tap who the day was for.","bad");
  const T=Number($("hHrs").value)||0,km=Number($("hKm").value)||0,date=$("hDate").value;
  if(!date)return say("hMsg","Pick a date.","bad");
  if(T<0||T>24)return say("hMsg","Total hours must be between 0 and 24.","bad");
  if(!T&&!km)return say("hMsg","Enter hours, km or both.","bad");
- const hrs=splitHours(),kms=splitKm(km,hrs);
+ const L=who==="lorie",hrs=L?[T]:splitHours(),kms=L?[km]:splitKm(km,hrs);
  const grp=hEdit||newId(),old=S.entries.filter(x=>gid(x)===grp);
  const ts=old.length?old[0].ts:Date.now(),trip=stops.map(s=>({label:s.label,lat:s.lat,lon:s.lon})),note=$("hNote").value.trim();
- const docs=sel.map((id,i)=>({id:grp+"-"+id,grp,biz:id,date,hours:hrs[i],km:kms[i],stops:trip,note,ts})).filter(d=>d.hours>0||d.km>0);
+ const docs=(L?["ps"]:sel).map((id,i)=>({id:grp+"-"+id,grp,biz:id,date,hours:hrs[i],km:kms[i],stops:trip,note,ts,...(L?{who:"lorie"}:{})})).filter(d=>d.hours>0||d.km>0);
  if(!docs.length)return say("hMsg","Every business is set to 0 — adjust the split.","bad");
  S.entries=S.entries.filter(x=>gid(x)!==grp).concat(docs);
  if(!save())return say("hMsg","Couldn't save on this phone — storage is full or blocked.","bad");
- say("hMsg",(hEdit?"Updated: ":"Saved: ")+docs.map(d=>(bizOf(d.biz).short||bizOf(d.biz).name)+" "+fmtH(d.hours)+" h").join(", ")+(km?" · "+fmtKm(km)+" km":"")+".","ok");
+ say("hMsg",(hEdit?"Updated: ":"Saved: ")+(L?"Lorie · ":"")+docs.map(d=>(bizOf(d.biz).short||bizOf(d.biz).name)+" "+fmtH(d.hours)+" h").join(", ")+(km?" · "+fmtKm(km)+" km":"")+".","ok");
  if(!date.startsWith(ym))ym=date.slice(0,7);
  resetH();render();
 });
@@ -603,7 +617,7 @@ listActs($("hList"),"entries",g=>{const es=S.entries.filter(x=>gid(x)===g);if(!e
  const ids=BIZ.map(b=>b.id).filter(id=>es.some(x=>x.biz===id));
  const r=toPct(ids.map(id=>{const x=es.find(y=>y.biz===id);return T>0?(Number(x.hours)||0):(Number(x.km)||0)}));
  $("hDate").value=e.date;$("hHrs").value=T||"";$("hKm").value=K?Math.round(K*10)/10:"";$("hNote").value=e.note||"";stops=(e.stops||[]).slice();drawLegs();
- setSel(ids,r);$("hTitle").textContent="Edit day";$("hSave").textContent="Update";$("hCancel").hidden=false;window.scrollTo({top:0,behavior:"smooth"})});
+ if(isL(e))setWho("lorie");else{setWho("ben");setSel(ids,r)}$("hTitle").textContent="Edit day";$("hSave").textContent="Update";$("hCancel").hidden=false;window.scrollTo({top:0,behavior:"smooth"})});
 listActs($("wList"),"wins",id=>{const w=S.wins.find(x=>x.id===id);if(!w)return;wEdit=id;wTyp=w.type;wCat=w.cat||"new";mark($("wTyp"),w.type);mark($("wCat"),wCat);$("wClient").value=w.client;$("wDate").value=w.date;$("wVal").value=w.value||"";$("wDed").value=w.ded||"";dedTouched=true;exOverride=!w.excl&&!!exclMatch(w.client);$("wTitle").textContent="Edit Hawk win";$("wSave").textContent="Update win";$("wCancel").hidden=false;wCalc();window.scrollTo({top:0,behavior:"smooth"})});
 
 /* ---------- voice note ---------- */
@@ -636,6 +650,7 @@ function claudePrompt(){
  "Write it as plain text with no markdown symbols (no #, no ** and no bullet characters). Give one short paragraph for each business I worked for, covering what was done, then one line on Hawk jobs won. Keep it under 250 words, factual, and in New Zealand English. Only use what is in my notes.\n\n"+
  "Hours: "+BIZ.map(b=>b.name+" "+fmtH(t[b.id].h)+" h").join(", ")+".\n\n"+
  "Daily notes:\n"+(lines.length?lines.join("\n"):"(none)")+"\n\n"+
+ (mL().length?"Lorie (Purple Strike) — "+fmtH(mL().reduce((s,e)=>s+(Number(e.hours)||0),0))+" h:\n"+mL().slice().reverse().map(e=>"- "+niceDate(e.date)+": "+fmtH(e.hours)+" h"+(e.note?" | "+e.note:"")).join("\n")+"\nAdd one short paragraph on Lorie's Purple Strike work.\n\n":"")+
  "Hawk jobs won / 3-year agreements:\n"+(mw.length?mw.map(w=>"- "+niceDate(w.date)+": "+w.client+", "+typOf(w.type)+", "+catOf(w.cat).name+", "+money0(w.value)+", commission "+money(commOf(w).amt)).join("\n"):"(none)");
 }
 $("copyBtn").addEventListener("click",async()=>{const txt=claudePrompt();
@@ -722,7 +737,7 @@ $("pdfBtn").addEventListener("click",async()=>{
   const bold=s=>({content:s,styles:{fontStyle:"bold"}});
   head("Hours & mileage by business");
   tbl(["Business","Hours","Km","Mileage"],[...BIZ.map(b=>[b.name,fmtH(t[b.id].h),fmtKm(t[b.id].km),money(t[b.id].km*rate)]),[bold("Total"),bold(fmtH(H)),bold(fmtKm(K)),bold(money(K*rate))]],{columnStyles:{1:{halign:"right"},2:{halign:"right"},3:{halign:"right"}}});
-  doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.setTextColor(110);doc.text("Mileage at "+money(rate)+" per km.",14,y-6);
+  doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.setTextColor(110);doc.text("Mileage at "+money(rate)+" per km."+(mL().length?"  Lorie's Purple Strike hours are shown separately below.":""),14,y-6);
   head("Hawk Services Group — wins & commission",BIZ[1].c);
   if(mw.length)tbl(["Date","Client","Client type","Work","Value","Rate","Commission"],[...mw.map(w=>{const c=commOf(w);return [niceDate(w.date),w.client,catOf(w.cat).name,typOf(w.type),money0(w.value),c.why?"—":+(c.rate*100).toFixed(1)+"%",money(c.amt)+(c.half?"\n(half rate past "+money0(TH)+" for the year)":"")+(c.ded?"\n(less "+money(c.ded)+")":"")+(c.why?"\n"+c.why:"")]}),[{content:"Total",colSpan:4,styles:{fontStyle:"bold"}},bold(money0(mw.reduce((s,w)=>s+(Number(w.value)||0),0))),"",bold(money(mw.reduce((s,w)=>s+commOf(w).amt,0)))]],{columnStyles:{4:{halign:"right"},5:{halign:"right"},6:{halign:"right"}},styles:{fontSize:8.5,cellPadding:2}});
   else{doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(90);doc.text("None this month.",14,y+4);y+=14}
@@ -731,6 +746,8 @@ $("pdfBtn").addEventListener("click",async()=>{
   BIZ.forEach(b=>{const rows=me.filter(e=>e.biz===b.id);head(b.name+" — daily log ("+fmtH(t[b.id].h)+" h, "+fmtKm(t[b.id].km)+" km)",b.c);
    if(rows.length)tbl(["Date","Hours","Km","Trip / note"],rows.map(e=>[niceDate(e.date),fmtH(e.hours),e.km?fmtKm(e.km):"",[(e.stops||[]).map(s=>short(s.label)).join(" > "),e.note].filter(Boolean).join(" — ")]),{columnStyles:{0:{cellWidth:28},1:{cellWidth:16,halign:"right"},2:{cellWidth:16,halign:"right"}},headStyles:{fillColor:rgb(b.c),textColor:b.on==="#fff"?255:20}});
    else{doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(90);doc.text("No hours this month.",14,y+4);y+=14}});
+  {const ml=mL().slice().reverse();if(ml.length){const LH=ml.reduce((s,e)=>s+(Number(e.hours)||0),0);head("Lorie — Purple Strike ("+fmtH(LH)+" h)","#d9a7cf");
+   tbl(["Date","Hours","Note"],[...ml.map(e=>[niceDate(e.date),fmtH(e.hours),e.note||""]),[bold("Total"),bold(fmtH(LH)),""]],{columnStyles:{0:{cellWidth:28},1:{cellWidth:16,halign:"right"}},headStyles:{fillColor:[162,34,141],textColor:255}})}}
   const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(130);doc.text("Page "+i+" of "+n,196,290,{align:"right"})}
   doc.save("Work report "+monName()+".pdf");
   say("rMsg","PDF downloaded.","ok");
