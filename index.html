@@ -203,11 +203,10 @@ tr.sum td{font-weight:600;border-bottom:0}
 
 <section id="sWins" hidden>
  <form class="card" id="fW" autocomplete="off">
-  <h2 id="wTitle">Add a win</h2>
+  <h2 id="wTitle">Add a Hawk win</h2>
+  <div class="note" style="margin-top:0">Hawk Services Group jobs only (commission)</div>
   <div class="lbl">Type</div>
   <div class="seg" id="wTyp"></div>
-  <div class="lbl">Business</div>
-  <div class="biz" id="wBiz"></div>
   <label for="wClient">Client</label>
   <input id="wClient" placeholder="Client name">
   <div class="row2">
@@ -279,11 +278,10 @@ $("logos").innerHTML=BIZ.map(b=>`<div><img src="${b.logo}" alt="${esc(b.name)}" 
 $("logos").querySelectorAll("img").forEach(img=>img.addEventListener("error",()=>{const d=document.createElement("span");d.className="fb";d.textContent=img.dataset.fb;img.replaceWith(d)}));
 
 /* ---------- pills ---------- */
-let wBiz=null,wTyp=null,hEdit=null,wEdit=null,stops=[];
+let wTyp=null,hEdit=null,wEdit=null,stops=[];
 function pills(el,list,set){el.innerHTML=list.map(b=>`<button type="button" data-id="${b.id}" aria-pressed="false" style="--c:${b.c||"var(--ink)"};--on:${b.on||"#fff"}">${esc(b.short||b.name)}</button>`).join("");
  el.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;set(b.dataset.id);mark(el,b.dataset.id)})}
 function mark(el,id){el.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.id===id?"true":"false"))}
-pills($("wBiz"),BIZ,v=>wBiz=v);
 pills($("wTyp"),TYP,v=>wTyp=v);
 
 /* ---------- day split ---------- */
@@ -377,7 +375,7 @@ function render(){
   h+=`<div class="item" style="--c:${lead}"><div class="t"><b>${title}</b>${mini}${trip?`<span>🚗 ${esc(trip)}</span>`:""}${e.note?`<span>${esc(e.note)}</span>`:""}<div class="acts"><button type="button" data-ed="${esc(gid(e))}">Edit</button><button type="button" data-del="${esc(gid(e))}">Delete</button></div></div><div class="h">${fmtH(H)} h<small>${K?fmtKm(K)+" km":""}</small></div></div>`});
   $("hList").innerHTML=h}
  const mw=mW();
- $("wList").innerHTML=mw.length?mw.map(w=>{const b=bizOf(w.biz);return `<div class="item" style="--c:${b.c}"><div class="t"><b>${esc(w.client)}</b><span>${esc(typOf(w.type))} · ${esc(b.name)} · ${esc(niceDate(w.date))}</span><div class="acts"><button type="button" data-ed="${esc(w.id)}">Edit</button><button type="button" data-del="${esc(w.id)}">Delete</button></div></div><div class="h">${esc(money0(w.value))}</div></div>`}).join(""):`<div class="empty">No wins recorded for ${esc(monName())} yet.</div>`;
+ $("wList").innerHTML=mw.length?mw.map(w=>{const b=bizOf(w.biz);return `<div class="item" style="--c:${b.c}"><div class="t"><b>${esc(w.client)}</b><span>${esc(typOf(w.type))} · ${esc(niceDate(w.date))}</span><div class="acts"><button type="button" data-ed="${esc(w.id)}">Edit</button><button type="button" data-del="${esc(w.id)}">Delete</button></div></div><div class="h">${esc(money0(w.value))}</div></div>`}).join(""):`<div class="empty">No Hawk wins recorded for ${esc(monName())} yet.</div>`;
  renderRep();
 }
 
@@ -388,8 +386,8 @@ function renderRep(){
  h+=`<h3>Hours &amp; mileage by business</h3><table><thead><tr><th>Business</th><th class="n">Hours</th><th class="n">Km</th><th class="n">Mileage</th></tr></thead><tbody>`+
   BIZ.map(b=>`<tr><td>${esc(b.name)}</td><td class="n">${fmtH(t[b.id].h)}</td><td class="n">${fmtKm(t[b.id].km)}</td><td class="n">${money(t[b.id].km*rate)}</td></tr>`).join("")+
   `<tr class="sum"><td>Total</td><td class="n">${fmtH(H)}</td><td class="n">${fmtKm(K)}</td><td class="n">${money(K*rate)}</td></tr></tbody></table><div class="note">Mileage at ${money(rate)}/km.</div>`;
- h+=`<h3>New jobs won &amp; 3-year agreements</h3>`+(mw.length?`<table><thead><tr><th>Date</th><th>Client</th><th>Type</th><th class="n">Value</th></tr></thead><tbody>`+
-  mw.map(w=>`<tr><td style="white-space:nowrap">${esc(niceDate(w.date))}</td><td>${esc(w.client)}<br><small style="color:var(--mute)">${esc(bizOf(w.biz).name)}</small></td><td>${esc(typOf(w.type))}</td><td class="n">${esc(money0(w.value))}</td></tr>`).join("")+
+ h+=`<h3>Hawk — new jobs won &amp; 3-year agreements</h3>`+(mw.length?`<table><thead><tr><th>Date</th><th>Client</th><th>Type</th><th class="n">Value</th></tr></thead><tbody>`+
+  mw.map(w=>`<tr><td style="white-space:nowrap">${esc(niceDate(w.date))}</td><td>${esc(w.client)}</td><td>${esc(typOf(w.type))}</td><td class="n">${esc(money0(w.value))}</td></tr>`).join("")+
   `<tr class="sum"><td></td><td>Total</td><td></td><td class="n">${esc(money0(mw.reduce((s,w)=>s+(Number(w.value)||0),0)))}</td></tr></tbody></table>`:`<div class="empty">None this month.</div>`);
  BIZ.forEach(b=>{const rows=me.filter(e=>e.biz===b.id);h+=`<h3 style="--c:${b.c}"><i></i>${esc(b.name)} — daily log</h3>`+(rows.length?`<table><thead><tr><th>Date</th><th class="n">Hrs</th><th class="n">Km</th><th>Trip / note</th></tr></thead><tbody>`+
   rows.map(e=>`<tr><td style="white-space:nowrap">${esc(niceDate(e.date))}</td><td class="n">${fmtH(e.hours)}</td><td class="n">${e.km?fmtKm(e.km):""}</td><td>${esc([(e.stops||[]).map(s=>short(s.label)).join(" → "),e.note].filter(Boolean).join(" — "))}</td></tr>`).join("")+`</tbody></table>`:`<div class="empty">No hours.</div>`)});
@@ -471,15 +469,14 @@ $("fH").addEventListener("submit",e=>{e.preventDefault();
 });
 
 /* ---------- wins form ---------- */
-function resetW(){wEdit=null;wBiz=null;wTyp=null;mark($("wBiz"),"");mark($("wTyp"),"");$("wClient").value="";$("wVal").value="";$("wDate").value=today();$("wTitle").textContent="Add a win";$("wSave").textContent="Save win";$("wCancel").hidden=true}
+function resetW(){wEdit=null;wTyp=null;mark($("wTyp"),"");$("wClient").value="";$("wVal").value="";$("wDate").value=today();$("wTitle").textContent="Add a Hawk win";$("wSave").textContent="Save win";$("wCancel").hidden=true}
 $("wCancel").onclick=resetW;
 $("fW").addEventListener("submit",e=>{e.preventDefault();
  if(!wTyp)return say("wMsg","Pick new job or 3-year agreement.","bad");
- if(!wBiz)return say("wMsg","Pick a business.","bad");
  const client=$("wClient").value.trim();if(!client)return say("wMsg","Enter the client name.","bad");
  if(!$("wDate").value)return say("wMsg","Pick the date.","bad");
  const id=wEdit||newId();
- const doc={id,type:wTyp,biz:wBiz,client,date:$("wDate").value,value:Number($("wVal").value)||0,ts:Date.now()};
+ const doc={id,type:wTyp,biz:"hk",client,date:$("wDate").value,value:Number($("wVal").value)||0,ts:Date.now()};
  S.wins=S.wins.filter(x=>x.id!==id).concat(doc);
  if(!save())return say("wMsg","Couldn't save on this phone.","bad");
  say("wMsg",(wEdit?"Updated ":"Saved ")+client+".","ok");
@@ -499,7 +496,7 @@ listActs($("hList"),"entries",g=>{const es=S.entries.filter(x=>gid(x)===g);if(!e
  const r=toPct(ids.map(id=>{const x=es.find(y=>y.biz===id);return T>0?(Number(x.hours)||0):(Number(x.km)||0)}));
  $("hDate").value=e.date;$("hHrs").value=T||"";$("hKm").value=K?Math.round(K*10)/10:"";$("hNote").value=e.note||"";stops=(e.stops||[]).slice();drawLegs();
  setSel(ids,r);$("hTitle").textContent="Edit day";$("hSave").textContent="Update";$("hCancel").hidden=false;window.scrollTo({top:0,behavior:"smooth"})});
-listActs($("wList"),"wins",id=>{const w=S.wins.find(x=>x.id===id);if(!w)return;wEdit=id;wBiz=w.biz;wTyp=w.type;mark($("wBiz"),w.biz);mark($("wTyp"),w.type);$("wClient").value=w.client;$("wDate").value=w.date;$("wVal").value=w.value||"";$("wTitle").textContent="Edit win";$("wSave").textContent="Update win";$("wCancel").hidden=false;window.scrollTo({top:0,behavior:"smooth"})});
+listActs($("wList"),"wins",id=>{const w=S.wins.find(x=>x.id===id);if(!w)return;wEdit=id;wTyp=w.type;mark($("wTyp"),w.type);$("wClient").value=w.client;$("wDate").value=w.date;$("wVal").value=w.value||"";$("wTitle").textContent="Edit Hawk win";$("wSave").textContent="Update win";$("wCancel").hidden=false;window.scrollTo({top:0,behavior:"smooth"})});
 
 /* ---------- settings ---------- */
 function drawHome(){const h=S.settings.home;$("homeSet").textContent=h?"Saved: "+h.label:"Not set yet.";drawLegs()}
@@ -538,8 +535,8 @@ $("pdfBtn").addEventListener("click",async()=>{
   head("Hours & mileage by business");
   tbl(["Business","Hours","Km","Mileage"],[...BIZ.map(b=>[b.name,fmtH(t[b.id].h),fmtKm(t[b.id].km),money(t[b.id].km*rate)]),[bold("Total"),bold(fmtH(H)),bold(fmtKm(K)),bold(money(K*rate))]],{columnStyles:{1:{halign:"right"},2:{halign:"right"},3:{halign:"right"}}});
   doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.setTextColor(110);doc.text("Mileage at "+money(rate)+" per km.",14,y-6);
-  head("New jobs won & 3-year agreements signed");
-  if(mw.length)tbl(["Date","Client","Business","Type","Value"],[...mw.map(w=>[niceDate(w.date),w.client,bizOf(w.biz).name,typOf(w.type),money0(w.value)]),[{content:"Total",colSpan:4,styles:{fontStyle:"bold"}},bold(money0(mw.reduce((s,w)=>s+(Number(w.value)||0),0)))]],{columnStyles:{4:{halign:"right"}}});
+  head("Hawk Services Group — new jobs won & 3-year agreements signed",BIZ[1].c);
+  if(mw.length)tbl(["Date","Client","Type","Value"],[...mw.map(w=>[niceDate(w.date),w.client,typOf(w.type),money0(w.value)]),[{content:"Total",colSpan:3,styles:{fontStyle:"bold"}},bold(money0(mw.reduce((s,w)=>s+(Number(w.value)||0),0)))]],{columnStyles:{3:{halign:"right"}}});
   else{doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(90);doc.text("None this month.",14,y+4);y+=14}
   BIZ.forEach(b=>{const rows=me.filter(e=>e.biz===b.id);head(b.name+" — daily log ("+fmtH(t[b.id].h)+" h, "+fmtKm(t[b.id].km)+" km)",b.c);
    if(rows.length)tbl(["Date","Hours","Km","Trip / note"],rows.map(e=>[niceDate(e.date),fmtH(e.hours),e.km?fmtKm(e.km):"",[(e.stops||[]).map(s=>short(s.label)).join(" > "),e.note].filter(Boolean).join(" — ")]),{columnStyles:{0:{cellWidth:28},1:{cellWidth:16,halign:"right"},2:{cellWidth:16,halign:"right"}},headStyles:{fillColor:rgb(b.c),textColor:b.on==="#fff"?255:20}});
