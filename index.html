@@ -81,6 +81,26 @@ textarea{height:76px;padding:10px 12px;resize:vertical}
 .seg button{height:48px;border-radius:12px;border:2px solid var(--line);background:var(--bg);font-weight:600;font-size:14.5px}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.split{margin-top:6px}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+.presets button{height:38px;padding:0 12px;border-radius:19px;border:1px solid var(--line);background:var(--bg);font-size:14px;font-weight:500}
+.presets button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bar{position:relative;height:46px;margin:16px 0 4px;border-radius:12px;display:flex;overflow:visible;touch-action:none;user-select:none;-webkit-user-select:none}
+.bar .seg{height:100%;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;overflow:hidden;white-space:nowrap;transition:flex-basis .08s}
+.bar .seg:first-child{border-radius:12px 0 0 12px}.bar .seg:last-of-type{border-radius:0 12px 12px 0}
+.bar .hd{position:absolute;top:-6px;width:44px;height:58px;margin-left:-22px;display:flex;justify-content:center;cursor:ew-resize;touch-action:none;z-index:2}
+.bar .hd::after{content:"";width:12px;height:100%;border-radius:6px;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.45);border:2px solid var(--dark)}
+.hint{font-size:12.5px;color:var(--mute);text-align:center}
+.svals{display:grid;gap:6px;margin-top:10px}
+.sv{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--bg);border-left:5px solid var(--c)}
+.sv b{flex:1;font-weight:600;font-size:15px}
+.sv span{font-family:Oswald,sans-serif;font-size:19px}
+.sv small{color:var(--mute);font-size:13px;min-width:62px;text-align:right}
+.sv button{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:18px;flex:none}
+.mini{display:flex;height:6px;border-radius:3px;overflow:hidden;margin:6px 0 4px}
+.mini i{display:block;height:100%}
+.gl{display:flex;justify-content:space-between;font-size:14px;padding:2px 0}
+.gl em{font-style:normal;color:var(--mute)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .chips button{height:36px;padding:0 13px;border-radius:18px;border:1px solid var(--line);background:var(--card);font-size:14px}
 .go{width:100%;height:54px;margin-top:18px;border:0;border-radius:14px;background:var(--ink);color:var(--bg);font-weight:600;font-size:17px}
@@ -143,13 +163,20 @@ tr.sum td{font-weight:600;border-bottom:0}
 <section id="sHours">
  <form class="card" id="fH" autocomplete="off">
   <h2 id="hTitle">Log a day</h2>
-  <div class="lbl">Business</div>
-  <div class="biz" id="hBiz"></div>
   <div class="row2">
    <div><label for="hDate">Date</label><input type="date" id="hDate" required></div>
-   <div><label for="hHrs">Hours</label><input type="number" id="hHrs" inputmode="decimal" min="0.25" max="24" step="0.25" placeholder="e.g. 3.5"></div>
+   <div><label for="hHrs">Total hours</label><input type="number" id="hHrs" inputmode="decimal" min="0.25" max="24" step="0.25" placeholder="e.g. 8"></div>
   </div>
   <div class="chips" id="hQuick"></div>
+  <div class="lbl">Who was it for? <span style="font-weight:400">Tap one, two or all three</span></div>
+  <div class="biz" id="hBiz"></div>
+  <div id="splitBox" class="split" hidden>
+   <div class="lbl">Split the day</div>
+   <div class="presets" id="presets"></div>
+   <div class="bar" id="bar"></div>
+   <div class="hint">Drag the white handles to fine-tune</div>
+   <div class="svals" id="sVals"></div>
+  </div>
 
   <div class="trip">
    <div class="lbl">Trip — places you drove to</div>
@@ -252,16 +279,66 @@ $("logos").innerHTML=BIZ.map(b=>`<div><img src="${b.logo}" alt="${esc(b.name)}" 
 $("logos").querySelectorAll("img").forEach(img=>img.addEventListener("error",()=>{const d=document.createElement("span");d.className="fb";d.textContent=img.dataset.fb;img.replaceWith(d)}));
 
 /* ---------- pills ---------- */
-let hBiz=null,wBiz=null,wTyp=null,hEdit=null,wEdit=null,stops=[];
+let wBiz=null,wTyp=null,hEdit=null,wEdit=null,stops=[];
 function pills(el,list,set){el.innerHTML=list.map(b=>`<button type="button" data-id="${b.id}" aria-pressed="false" style="--c:${b.c||"var(--ink)"};--on:${b.on||"#fff"}">${esc(b.short||b.name)}</button>`).join("");
  el.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;set(b.dataset.id);mark(el,b.dataset.id)})}
 function mark(el,id){el.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.id===id?"true":"false"))}
-pills($("hBiz"),BIZ,v=>{hBiz=v;S.lastBiz=v;save()});
 pills($("wBiz"),BIZ,v=>wBiz=v);
 pills($("wTyp"),TYP,v=>wTyp=v);
-if(S.lastBiz){hBiz=S.lastBiz;mark($("hBiz"),hBiz)}
-$("hQuick").innerHTML=[1,2,4,6,8].map(h=>`<button type="button" data-h="${h}">${h} h</button>`).join("");
-$("hQuick").addEventListener("click",e=>{const b=e.target.closest("button");if(b)$("hHrs").value=b.dataset.h});
+
+/* ---------- day split ---------- */
+// sel: chosen business ids (in BIZ order); rat: share of the day for each (sums to 1)
+let sel=[],rat=[],preset="even";
+$("hBiz").innerHTML=BIZ.map(b=>`<button type="button" data-id="${b.id}" aria-pressed="false" style="--c:${b.c};--on:${b.on}">${esc(b.short||b.name)}</button>`).join("");
+function markSel(){$("hBiz").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",sel.includes(x.dataset.id)?"true":"false"))}
+function setSel(ids,r){sel=BIZ.map(b=>b.id).filter(id=>ids.includes(id));rat=r&&r.length===sel.length?r.slice():sel.map(()=>1/sel.length);preset=r?"":"even";markSel();drawSplit()}
+$("hBiz").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const id=b.dataset.id;
+ setSel(sel.includes(id)?sel.filter(x=>x!==id):sel.concat(id));S.lastSel=sel;save()});
+const total=()=>Math.max(0,Number($("hHrs").value)||0);
+const q=h=>Math.round(h*4)/4; // quarter hours
+function splitHours(){const T=total(),n=sel.length;if(!n)return[];if(n===1)return[T];
+ const cum=[];let c=0;for(let i=0;i<n-1;i++){c+=rat[i];cum.push(q(T*c))}
+ const out=[];let prev=0;cum.forEach(v=>{out.push(r2(v-prev));prev=v});out.push(r2(T-prev));return out}
+function splitKm(km,hrs){const n=sel.length;if(!n||!km)return sel.map(()=>0);const T=hrs.reduce((a,b)=>a+b,0);
+ const share=T>0?hrs.map(h=>h/T):rat;const out=share.map(s=>Math.round(km*s*10)/10);
+ out[out.length-1]=Math.round((km-out.slice(0,-1).reduce((a,b)=>a+b,0))*10)/10;return out}
+function presetsFor(n){return n===2?[["even","50 / 50",[.5,.5]],["a","75 / 25",[.75,.25]],["b","25 / 75",[.25,.75]]]:
+ n===3?[["even","Even thirds",[1/3,1/3,1/3]],["a","Half / ¼ / ¼",[.5,.25,.25]],["b","¼ / Half / ¼",[.25,.5,.25]],["c","¼ / ¼ / Half",[.25,.25,.5]]]:[]}
+$("presets").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const p=presetsFor(sel.length).find(x=>x[0]===b.dataset.p);if(!p)return;rat=p[2].slice();preset=p[0];drawSplit()});
+function drawSplit(){
+ $("splitBox").hidden=sel.length<2;
+ const hrs=splitHours(),km=splitKm(Number($("hKm").value)||0,hrs),T=total();
+ if(sel.length>=2){
+  $("presets").innerHTML=presetsFor(sel.length).map(p=>`<button type="button" data-p="${p[0]}" aria-pressed="${p[0]===preset}">${p[1]}</button>`).join("");
+  let segs="",hds="",c=0;
+  sel.forEach((id,i)=>{const b=bizOf(id);segs+=`<div class="seg" style="flex:0 0 ${rat[i]*100}%;background:${b.c};color:${b.on}">${rat[i]>.12?(T?fmtH(hrs[i])+" h":Math.round(rat[i]*100)+"%"):""}</div>`;
+   if(i<sel.length-1){c+=rat[i];hds+=`<div class="hd" data-h="${i}" style="left:${c*100}%" role="slider" aria-label="Split handle" tabindex="0"></div>`}});
+  $("bar").innerHTML=segs+hds;
+ }
+ $("sVals").innerHTML=sel.length>=2?sel.map((id,i)=>{const b=bizOf(id);return `<div class="sv" style="--c:${b.c}"><b>${esc(b.short||b.name)}</b><button type="button" data-adj="${i}" data-d="-1" aria-label="Less ${esc(b.name)}">−</button><span>${T?fmtH(hrs[i])+" h":Math.round(rat[i]*100)+"%"}</span><button type="button" data-adj="${i}" data-d="1" aria-label="More ${esc(b.name)}">+</button><small>${km[i]?fmtKm(km[i])+" km":""}</small></div>`}).join(""):"";
+}
+// +/- moves half an hour to/from the business with the most (or least) time
+$("sVals").addEventListener("click",e=>{const b=e.target.closest("[data-adj]");if(!b)return;const i=+b.dataset.adj,d=+b.dataset.d,T=total();
+ const step=T>0?0.5/T:0.05;const others=sel.map((_,j)=>j).filter(j=>j!==i);
+ if(d>0){const j=others.sort((a,b)=>rat[b]-rat[a])[0];const mv=Math.min(step,rat[j]);rat[j]-=mv;rat[i]+=mv}
+ else{const j=others.sort((a,b)=>rat[a]-rat[b])[0];const mv=Math.min(step,rat[i]);rat[i]-=mv;rat[j]+=mv}
+ preset="";drawSplit()});
+// dragging the handles
+(()=>{let drag=null;const bar=$("bar");
+ bar.addEventListener("pointerdown",e=>{const h=e.target.closest(".hd");if(!h)return;drag=+h.dataset.h;h.setPointerCapture(e.pointerId);e.preventDefault()});
+ bar.addEventListener("pointermove",e=>{if(drag===null)return;const r=bar.getBoundingClientRect();let x=(e.clientX-r.left)/r.width;
+  const before=rat.slice(0,drag).reduce((a,b)=>a+b,0),after=before+rat[drag]+rat[drag+1];
+  x=Math.min(after,Math.max(before,x));const T=total();if(T>0)x=Math.round(x*T*4)/(T*4);else x=Math.round(x*20)/20;
+  x=Math.min(after,Math.max(before,x));rat[drag]=x-before;rat[drag+1]=after-x;preset="";drawSplit()});
+ const end=()=>{drag=null};bar.addEventListener("pointerup",end);bar.addEventListener("pointercancel",end);
+ bar.addEventListener("keydown",e=>{const h=e.target.closest(".hd");if(!h)return;const i=+h.dataset.h,d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0;if(!d)return;
+  const T=total(),step=T>0?0.25/T:0.05;const mv=d>0?Math.min(step,rat[i+1]):-Math.min(step,rat[i]);rat[i]+=mv;rat[i+1]-=mv;preset="";drawSplit();$("bar").querySelector(`.hd[data-h="${i}"]`)?.focus();e.preventDefault()});
+})();
+$("hHrs").addEventListener("input",drawSplit);
+$("hKm").addEventListener("input",drawSplit);
+if(Array.isArray(S.lastSel)&&S.lastSel.length)setSel(S.lastSel);else if(S.lastBiz)setSel([S.lastBiz]);
+$("hQuick").innerHTML=[4,6,8,9,10].map(h=>`<button type="button" data-h="${h}">${h} h</button>`).join("");
+$("hQuick").addEventListener("click",e=>{const b=e.target.closest("button");if(b){$("hHrs").value=b.dataset.h;drawSplit()}});
 $("hDate").value=today();$("wDate").value=today();
 
 /* ---------- tabs & month ---------- */
@@ -273,6 +350,9 @@ function shift(n){let [y,m]=ym.split("-").map(Number);m+=n;if(m<1){m=12;y--}if(m
 $("prev").onclick=()=>shift(-1);$("next").onclick=()=>shift(1);
 const monName=()=>{const [y,m]=ym.split("-").map(Number);return MN[m-1]+" "+y};
 const mE=()=>S.entries.filter(e=>e.date.startsWith(ym)).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
+const gid=e=>e.grp||e.id;
+function groups(list){const m=new Map();list.forEach(e=>{const k=gid(e);if(!m.has(k))m.set(k,[]);m.get(k).push(e)});
+ const ord=Object.fromEntries(BIZ.map((b,i)=>[b.id,i]));return [...m.values()].map(g=>g.sort((a,b)=>ord[a.biz]-ord[b.biz]))}
 const mW=()=>S.wins.filter(w=>w.date.startsWith(ym)).sort((a,b)=>b.date.localeCompare(a.date));
 function totals(){const t={};BIZ.forEach(b=>t[b.id]={h:0,km:0});mE().forEach(e=>{if(t[e.biz]){t[e.biz].h+=Number(e.hours)||0;t[e.biz].km+=Number(e.km)||0}});return t}
 
@@ -285,9 +365,13 @@ function render(){
  $("allH").textContent=fmtH(H);$("allKm").textContent=fmtKm(K);$("allMi").textContent=money0(K*rate);
  const me=mE();
  if(!me.length)$("hList").innerHTML=`<div class="empty">Nothing logged for ${esc(monName())} yet.</div>`;
- else{let h="",last="";me.forEach(e=>{if(e.date!==last){h+=`<div class="day">${esc(niceDate(e.date))}</div>`;last=e.date}const b=bizOf(e.biz);
+ else{let h="",last="";groups(me).forEach(g=>{const e=g[0];if(e.date!==last){h+=`<div class="day">${esc(niceDate(e.date))}</div>`;last=e.date}
   const trip=(e.stops||[]).map(s=>short(s.label)).join(" → ");
-  h+=`<div class="item" style="--c:${b.c}"><div class="t"><b>${esc(b.name)}</b>${trip?`<span>🚗 ${esc(trip)}</span>`:""}${e.note?`<span>${esc(e.note)}</span>`:""}<div class="acts"><button type="button" data-ed="${esc(e.id)}">Edit</button><button type="button" data-del="${esc(e.id)}">Delete</button></div></div><div class="h">${fmtH(e.hours)} h<small>${e.km?fmtKm(e.km)+" km":""}</small></div></div>`});
+  const H=g.reduce((s,x)=>s+(Number(x.hours)||0),0),K=g.reduce((s,x)=>s+(Number(x.km)||0),0);
+  const lead=g.length===1?bizOf(e.biz).c:"var(--ink)";
+  const title=g.length===1?esc(bizOf(e.biz).name):"Split day";
+  const mini=g.length>1?`<div class="mini">${g.map(x=>`<i style="flex:${(Number(x.hours)||Number(x.km)||1)};background:${bizOf(x.biz).c}"></i>`).join("")}</div>`+g.map(x=>`<div class="gl"><span>${esc(bizOf(x.biz).name)}</span><em>${fmtH(x.hours)} h${x.km?" · "+fmtKm(x.km)+" km":""}</em></div>`).join(""):"";
+  h+=`<div class="item" style="--c:${lead}"><div class="t"><b>${title}</b>${mini}${trip?`<span>🚗 ${esc(trip)}</span>`:""}${e.note?`<span>${esc(e.note)}</span>`:""}<div class="acts"><button type="button" data-ed="${esc(gid(e))}">Edit</button><button type="button" data-del="${esc(gid(e))}">Delete</button></div></div><div class="h">${fmtH(H)} h<small>${K?fmtKm(K)+" km":""}</small></div></div>`});
   $("hList").innerHTML=h}
  const mw=mW();
  $("wList").innerHTML=mw.length?mw.map(w=>{const b=bizOf(w.biz);return `<div class="item" style="--c:${b.c}"><div class="t"><b>${esc(w.client)}</b><span>${esc(typOf(w.type))} · ${esc(b.name)} · ${esc(niceDate(w.date))}</span><div class="acts"><button type="button" data-ed="${esc(w.id)}">Edit</button><button type="button" data-del="${esc(w.id)}">Delete</button></div></div><div class="h">${esc(money0(w.value))}</div></div>`}).join(""):`<div class="empty">No wins recorded for ${esc(monName())} yet.</div>`;
@@ -342,7 +426,7 @@ function drawLegs(){
  if(stops.length)rows.push(`<div class="leg"><i class="home">⌂</i><span>Back home</span></div>`);
  $("legs").innerHTML=rows.join("");
 }
-$("legs").addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if(!b)return;stops.splice(+b.dataset.rm,1);drawLegs();stops.length?autoKm():($("hKm").value="")});
+$("legs").addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if(!b)return;stops.splice(+b.dataset.rm,1);drawLegs();stops.length?autoKm():($("hKm").value="",drawSplit())});
 
 async function routeKm(pts){
  const coords=pts.map(p=>p.lon.toFixed(6)+","+p.lat.toFixed(6)).join(";");
@@ -356,27 +440,30 @@ async function autoKm(){
  const home=S.settings.home;
  if(!home){say("tMsg","Add your home address in Settings ⚙ so I can work out the round trip.","bad");return}
  $("calcKm").disabled=true;say("tMsg","Working out the drive…","stay");
- try{const km=await routeKm([home,...stops,home]);$("hKm").value=Math.round(km*10)/10;say("tMsg","Round trip by road: "+fmtKm(km)+" km. You can change it if you took another way.","ok")}
+ try{const km=await routeKm([home,...stops,home]);$("hKm").value=Math.round(km*10)/10;drawSplit();say("tMsg","Round trip by road: "+fmtKm(km)+" km. You can change it if you took another way.","ok")}
  catch(e){say("tMsg","Couldn't reach the map service — check signal, or type the km yourself.","bad")}
  $("calcKm").disabled=false;
 }
 $("calcKm").onclick=()=>stops.length?autoKm():say("tMsg","Add the places you drove to first.","bad");
 
 /* ---------- hours form ---------- */
-function resetH(){hEdit=null;stops=[];drawLegs();$("hHrs").value="";$("hKm").value="";$("hNote").value="";$("hTitle").textContent="Log a day";$("hSave").textContent="Save";$("hCancel").hidden=true;$("tMsg").textContent=""}
+function resetH(){hEdit=null;stops=[];drawLegs();$("hHrs").value="";$("hKm").value="";$("hNote").value="";$("hTitle").textContent="Log a day";$("hSave").textContent="Save";$("hCancel").hidden=true;$("tMsg").textContent="";if(sel.length)setSel(sel);else drawSplit()}
 $("hCancel").onclick=resetH;
 $("fH").addEventListener("submit",e=>{e.preventDefault();
- if(!hBiz)return say("hMsg","Pick a business first.","bad");
- const hours=Number($("hHrs").value)||0,km=Number($("hKm").value)||0;
- if(!$("hDate").value)return say("hMsg","Pick a date.","bad");
- if(hours<0||hours>24)return say("hMsg","Hours must be between 0 and 24.","bad");
- if(!hours&&!km)return say("hMsg","Enter hours, km or both.","bad");
- const id=hEdit||newId(),old=S.entries.find(x=>x.id===id);
- const doc={id,biz:hBiz,date:$("hDate").value,hours,km,stops:stops.map(s=>({label:s.label,lat:s.lat,lon:s.lon})),note:$("hNote").value.trim(),ts:old?old.ts:Date.now()};
- S.entries=S.entries.filter(x=>x.id!==id).concat(doc);
+ if(!sel.length)return say("hMsg","Tap who the day was for.","bad");
+ const T=Number($("hHrs").value)||0,km=Number($("hKm").value)||0,date=$("hDate").value;
+ if(!date)return say("hMsg","Pick a date.","bad");
+ if(T<0||T>24)return say("hMsg","Total hours must be between 0 and 24.","bad");
+ if(!T&&!km)return say("hMsg","Enter hours, km or both.","bad");
+ const hrs=splitHours(),kms=splitKm(km,hrs);
+ const grp=hEdit||newId(),old=S.entries.filter(x=>gid(x)===grp);
+ const ts=old.length?old[0].ts:Date.now(),trip=stops.map(s=>({label:s.label,lat:s.lat,lon:s.lon})),note=$("hNote").value.trim();
+ const docs=sel.map((id,i)=>({id:grp+"-"+id,grp,biz:id,date,hours:hrs[i],km:kms[i],stops:trip,note,ts})).filter(d=>d.hours>0||d.km>0);
+ if(!docs.length)return say("hMsg","Every business is set to 0 — adjust the split.","bad");
+ S.entries=S.entries.filter(x=>gid(x)!==grp).concat(docs);
  if(!save())return say("hMsg","Couldn't save on this phone — storage is full or blocked.","bad");
- say("hMsg",(hEdit?"Updated: ":"Saved: ")+[hours?fmtH(hours)+" h":"",km?fmtKm(km)+" km":""].filter(Boolean).join(", ")+" for "+bizOf(hBiz).name+".","ok");
- if(!doc.date.startsWith(ym))ym=doc.date.slice(0,7);
+ say("hMsg",(hEdit?"Updated: ":"Saved: ")+docs.map(d=>(bizOf(d.biz).short||bizOf(d.biz).name)+" "+fmtH(d.hours)+" h").join(", ")+(km?" · "+fmtKm(km)+" km":"")+".","ok");
+ if(!date.startsWith(ym))ym=date.slice(0,7);
  resetH();render();
 });
 
@@ -402,8 +489,13 @@ function listActs(el,coll,edit){el.addEventListener("click",e=>{
  const ed=e.target.closest("[data-ed]"),del=e.target.closest("[data-del]");
  if(ed)edit(ed.dataset.ed);
  if(del){if(!del.classList.contains("arm")){del.classList.add("arm");del.textContent="Tap to confirm";setTimeout(()=>{del.classList.remove("arm");del.textContent="Delete"},3000);return}
-  S[coll]=S[coll].filter(x=>x.id!==del.dataset.del);save();render()}})}
-listActs($("hList"),"entries",id=>{const e=S.entries.find(x=>x.id===id);if(!e)return;hEdit=id;hBiz=e.biz;mark($("hBiz"),e.biz);$("hDate").value=e.date;$("hHrs").value=e.hours||"";$("hKm").value=e.km||"";$("hNote").value=e.note||"";stops=(e.stops||[]).slice();drawLegs();$("hTitle").textContent="Edit day";$("hSave").textContent="Update";$("hCancel").hidden=false;window.scrollTo({top:0,behavior:"smooth"})});
+  S[coll]=S[coll].filter(x=>(coll==="entries"?gid(x):x.id)!==del.dataset.del);save();render()}})}
+listActs($("hList"),"entries",g=>{const es=S.entries.filter(x=>gid(x)===g);if(!es.length)return;const e=es[0];hEdit=g;
+ const T=es.reduce((s,x)=>s+(Number(x.hours)||0),0),K=es.reduce((s,x)=>s+(Number(x.km)||0),0);
+ const ids=BIZ.map(b=>b.id).filter(id=>es.some(x=>x.biz===id));
+ const r=ids.map(id=>{const x=es.find(y=>y.biz===id);return T>0?(Number(x.hours)||0)/T:K>0?(Number(x.km)||0)/K:1/ids.length});
+ $("hDate").value=e.date;$("hHrs").value=T||"";$("hKm").value=K?Math.round(K*10)/10:"";$("hNote").value=e.note||"";stops=(e.stops||[]).slice();drawLegs();
+ setSel(ids,r);$("hTitle").textContent="Edit day";$("hSave").textContent="Update";$("hCancel").hidden=false;window.scrollTo({top:0,behavior:"smooth"})});
 listActs($("wList"),"wins",id=>{const w=S.wins.find(x=>x.id===id);if(!w)return;wEdit=id;wBiz=w.biz;wTyp=w.type;mark($("wBiz"),w.biz);mark($("wTyp"),w.type);$("wClient").value=w.client;$("wDate").value=w.date;$("wVal").value=w.value||"";$("wTitle").textContent="Edit win";$("wSave").textContent="Update win";$("wCancel").hidden=false;window.scrollTo({top:0,behavior:"smooth"})});
 
 /* ---------- settings ---------- */
