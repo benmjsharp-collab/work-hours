@@ -151,6 +151,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
 tr.sum td{font-weight:600;border-bottom:0}
 .note{font-size:13px;color:var(--mute);margin-top:10px}
 
+.bn{margin-top:10px;border-left:5px solid var(--c);padding-left:10px}.bn .notehd label{margin-top:4px}
 .notehd{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
 .mic{height:40px;padding:0 14px;border-radius:20px;border:2px solid var(--line);background:var(--bg);font-weight:600;font-size:14.5px;margin-bottom:5px}
 .mic[aria-pressed=true]{background:#c0392b;border-color:#c0392b;color:#fff;animation:pulse 1.2s infinite}
@@ -223,6 +224,7 @@ a.step{background:#d97757;color:#fff}
 
   <div class="notehd"><label for="hNote">What you got done today</label><button type="button" id="micBtn" class="mic" aria-pressed="false" aria-label="Speak your note">🎤 Speak</button></div>
   <textarea id="hNote" placeholder="Tap Speak and say what you did, or type it"></textarea>
+  <div id="bizNotes"></div>
   <div class="note" id="micMsg"></div>
   <button class="go" type="submit" id="hSave">Save</button>
   <button class="ghost" type="button" id="hCancel" hidden>Cancel edit</button>
@@ -393,7 +395,7 @@ wCalc();
 /* ---------- who (Ben / Lorie) ---------- */
 let who="ben";
 function setWho(w){who=w;mark($("hWho"),w);const L=w==="lorie";$("lorieNote").hidden=!L;
- $("hBiz").hidden=L;$("hBiz").previousElementSibling.hidden=L;if(L)$("splitBox").hidden=true;else drawSplit()}
+ $("hBiz").hidden=L;$("hBiz").previousElementSibling.hidden=L;if(L)$("splitBox").hidden=true;else drawSplit();if(self.__nr)drawBizNotes()}
 $("hWho").addEventListener("click",e=>{const b=e.target.closest("button");if(b)setWho(b.dataset.id)});
 
 /* ---------- day split ---------- */
@@ -402,7 +404,7 @@ let sel=[],pct=[];
 $("hBiz").innerHTML=BIZ.map(b=>`<button type="button" data-id="${b.id}" aria-pressed="false" style="--c:${b.c};--on:${b.on}">${esc(b.short||b.name)}</button>`).join("");
 function markSel(){$("hBiz").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",sel.includes(x.dataset.id)?"true":"false"))}
 const DEF={1:[10],2:[5,5],3:[4,3,3]};
-function setSel(ids,p){sel=BIZ.map(b=>b.id).filter(id=>ids.includes(id));pct=p&&p.length===sel.length?p.slice():(DEF[sel.length]||[]).slice();markSel();drawSplit()}
+function setSel(ids,p){sel=BIZ.map(b=>b.id).filter(id=>ids.includes(id));pct=p&&p.length===sel.length?p.slice():(DEF[sel.length]||[]).slice();markSel();drawSplit();if(self.__nr)drawBizNotes()}
 function toPct(shares){const n=shares.length,T=shares.reduce((a,b)=>a+b,0);if(!n)return[];if(!T)return DEF[n].slice();
  const raw=shares.map(x=>x/T*10),out=raw.map(Math.floor);let left=10-out.reduce((a,b)=>a+b,0);
  raw.map((v,i)=>[v-Math.floor(v),i]).sort((a,b)=>b[0]-a[0]).forEach(([_,i])=>{if(left>0){out[i]++;left--}});return out}
@@ -466,6 +468,7 @@ const isL=e=>e.who==="lorie";
 const mL=()=>S.entries.filter(e=>isL(e)&&e.date.startsWith(ym)).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
 const mE=()=>S.entries.filter(e=>!isL(e)&&e.date.startsWith(ym)).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
 const gid=e=>e.grp||e.id;
+const sameNote=g=>g.every(x=>(x.note||"")===(g[0].note||""));
 function groups(list){const m=new Map();list.forEach(e=>{const k=gid(e);if(!m.has(k))m.set(k,[]);m.get(k).push(e)});
  const ord=Object.fromEntries(BIZ.map((b,i)=>[b.id,i]));return [...m.values()].map(g=>g.sort((a,b)=>ord[a.biz]-ord[b.biz]))}
 const mW=()=>S.wins.filter(w=>w.date.startsWith(ym)).sort((a,b)=>b.date.localeCompare(a.date));
@@ -486,8 +489,8 @@ function render(){
   const H=g.reduce((s,x)=>s+(Number(x.hours)||0),0),K=g.reduce((s,x)=>s+(Number(x.km)||0),0);
   const lead=isL(e)?"#d9a7cf":g.length===1?bizOf(e.biz).c:"var(--ink)";
   const title=isL(e)?"Lorie · Purple Strike":g.length===1?esc(bizOf(e.biz).name):"Split day";
-  const mini=g.length>1?`<div class="mini">${g.map(x=>`<i style="flex:${(Number(x.hours)||Number(x.km)||1)};background:${bizOf(x.biz).c}"></i>`).join("")}</div>`+g.map(x=>`<div class="gl"><span>${esc(bizOf(x.biz).name)}</span><em>${fmtH(x.hours)} h${x.km?" · "+fmtKm(x.km)+" km":""}</em></div>`).join(""):"";
-  h+=`<div class="item" style="--c:${lead}"><div class="t"><b>${title}</b>${mini}${trip?`<span>🚗 ${esc(trip)}</span>`:""}${e.note?`<span>${esc(e.note)}</span>`:""}<div class="acts"><button type="button" data-ed="${esc(gid(e))}">Edit</button><button type="button" data-del="${esc(gid(e))}">Delete</button></div></div><div class="h">${fmtH(H)} h<small>${K?fmtKm(K)+" km":""}</small></div></div>`});
+  const mini=g.length>1?`<div class="mini">${g.map(x=>`<i style="flex:${(Number(x.hours)||Number(x.km)||1)};background:${bizOf(x.biz).c}"></i>`).join("")}</div>`+g.map(x=>`<div class="gl"><span>${esc(bizOf(x.biz).name)}</span><em>${fmtH(x.hours)} h${x.km?" · "+fmtKm(x.km)+" km":""}</em></div>${x.note&&!sameNote(g)?`<span style="margin:0 0 4px">${esc(x.note)}</span>`:""}`).join(""):"";
+  h+=`<div class="item" style="--c:${lead}"><div class="t"><b>${title}</b>${mini}${trip?`<span>🚗 ${esc(trip)}</span>`:""}${e.note&&(g.length===1||sameNote(g))?`<span>${esc(e.note)}</span>`:""}<div class="acts"><button type="button" data-ed="${esc(gid(e))}">Edit</button><button type="button" data-del="${esc(gid(e))}">Delete</button></div></div><div class="h">${fmtH(H)} h<small>${K?fmtKm(K)+" km":""}</small></div></div>`});
   $("hList").innerHTML=h}
  const mw=mW();
  $("wList").innerHTML=mw.length?mw.map(w=>{const c=commOf(w);return `<div class="item" style="--c:var(--hk)"><div class="t"><b>${esc(w.client)}</b><span>${esc(typOf(w.type))} · ${esc(catOf(w.cat).name)} · ${esc(niceDate(w.date))}</span><span>${esc(money0(w.value))} ${w.type==="3yr"?"first year":"job"}${c.why?" · "+esc(c.why):""}</span><div class="acts"><button type="button" data-ed="${esc(w.id)}">Edit</button><button type="button" data-del="${esc(w.id)}">Delete</button></div></div><div class="h">${esc(money0(c.amt))}<small>commission</small></div></div>`}).join(""):`<div class="empty">No Hawk wins recorded for ${esc(monName())} yet.</div>`;
@@ -568,7 +571,7 @@ async function autoKm(){
 $("calcKm").onclick=()=>stops.length?autoKm():say("tMsg","Add the places you drove to first.","bad");
 
 /* ---------- hours form ---------- */
-function resetH(){hEdit=null;stops=[];drawLegs();$("hHrs").value="";$("hKm").value="";$("hNote").value="";$("hTitle").textContent="Log a day";$("hSave").textContent="Save";$("hCancel").hidden=true;$("tMsg").textContent="";if(sel.length)setSel(sel);else drawSplit()}
+function resetH(){hEdit=null;stops=[];noteVals={};drawLegs();$("hHrs").value="";$("hKm").value="";$("hNote").value="";$("hTitle").textContent="Log a day";$("hSave").textContent="Save";$("hCancel").hidden=true;$("tMsg").textContent="";if(sel.length)setSel(sel);else drawSplit()}
 $("hCancel").onclick=resetH;
 $("fH").addEventListener("submit",e=>{e.preventDefault();
  if(who!=="lorie"&&!sel.length)return say("hMsg","Tap who the day was for.","bad");
@@ -579,7 +582,8 @@ $("fH").addEventListener("submit",e=>{e.preventDefault();
  const L=who==="lorie",hrs=L?[T]:splitHours(),kms=L?[km]:splitKm(km,hrs);
  const grp=hEdit||newId(),old=S.entries.filter(x=>gid(x)===grp);
  const ts=old.length?old[0].ts:Date.now(),trip=stops.map(s=>({label:s.label,lat:s.lat,lon:s.lon})),note=$("hNote").value.trim();
- const docs=(L?["ps"]:sel).map((id,i)=>({id:grp+"-"+id,grp,biz:id,date,hours:hrs[i],km:kms[i],stops:trip,note,ts,...(L?{who:"lorie"}:{})})).filter(d=>d.hours>0||d.km>0);
+ const multi=!L&&sel.length>=2;
+ const docs=(L?["ps"]:sel).map((id,i)=>({id:grp+"-"+id,grp,biz:id,date,hours:hrs[i],km:kms[i],stops:trip,note:multi?(noteVals[id]||"").trim():note,ts,...(L?{who:"lorie"}:{})})).filter(d=>d.hours>0||d.km>0);
  if(!docs.length)return say("hMsg","Every business is set to 0 — adjust the split.","bad");
  S.entries=S.entries.filter(x=>gid(x)!==grp).concat(docs);
  if(!save())return say("hMsg","Couldn't save on this phone — storage is full or blocked.","bad");
@@ -617,34 +621,46 @@ listActs($("hList"),"entries",g=>{const es=S.entries.filter(x=>gid(x)===g);if(!e
  const ids=BIZ.map(b=>b.id).filter(id=>es.some(x=>x.biz===id));
  const r=toPct(ids.map(id=>{const x=es.find(y=>y.biz===id);return T>0?(Number(x.hours)||0):(Number(x.km)||0)}));
  $("hDate").value=e.date;$("hHrs").value=T||"";$("hKm").value=K?Math.round(K*10)/10:"";$("hNote").value=e.note||"";stops=(e.stops||[]).slice();drawLegs();
+ noteVals={};es.forEach(x=>noteVals[x.biz]=x.note||"");$("hNote").value=es.length===1?(e.note||""):"";
  if(isL(e))setWho("lorie");else{setWho("ben");setSel(ids,r)}$("hTitle").textContent="Edit day";$("hSave").textContent="Update";$("hCancel").hidden=false;window.scrollTo({top:0,behavior:"smooth"})});
 listActs($("wList"),"wins",id=>{const w=S.wins.find(x=>x.id===id);if(!w)return;wEdit=id;wTyp=w.type;wCat=w.cat||"new";mark($("wTyp"),w.type);mark($("wCat"),wCat);$("wClient").value=w.client;$("wDate").value=w.date;$("wVal").value=w.value||"";$("wDed").value=w.ded||"";dedTouched=true;exOverride=!w.excl&&!!exclMatch(w.client);$("wTitle").textContent="Edit Hawk win";$("wSave").textContent="Update win";$("wCancel").hidden=false;wCalc();window.scrollTo({top:0,behavior:"smooth"})});
 
 /* ---------- voice note ---------- */
-(()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition,btn=$("micBtn"),ta=$("hNote");
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let activeRec=null;
+function micFor(btn,ta){
  if(!SR){btn.addEventListener("click",()=>{ta.focus();$("micMsg").textContent="Tap the 🎤 on your phone's keyboard to speak your note."});return}
  let rec=null,base="";
- function stop(){if(rec){try{rec.stop()}catch(e){}}}
  btn.addEventListener("click",()=>{
-  if(rec){stop();return}
-  rec=new SR();rec.lang="en-NZ";rec.continuous=true;rec.interimResults=true;
+  if(rec){try{rec.stop()}catch(e){}return}
+  if(activeRec){try{activeRec.stop()}catch(e){}}
+  rec=new SR();activeRec=rec;rec.lang="en-NZ";rec.continuous=true;rec.interimResults=true;
   base=ta.value.trim();
   rec.onresult=e=>{let fin="",tmp="";for(let i=0;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)fin+=t;else tmp+=t}
-   const said=(fin+tmp).trim();ta.value=(base?base+(/[.!?]$/.test(base)?" ":". "):"")+(said?said.charAt(0).toUpperCase()+said.slice(1):"")};
+   const said=(fin+tmp).trim();ta.value=(base?base+(/[.!?]$/.test(base)?" ":". "):"")+(said?said.charAt(0).toUpperCase()+said.slice(1):"");ta.dispatchEvent(new Event("input",{bubbles:true}))};
   rec.onerror=e=>{$("micMsg").textContent=e.error==="not-allowed"?"Allow the microphone for this app, or tap the 🎤 on your keyboard instead.":"Didn't catch that — try again, or use the 🎤 on your keyboard."};
-  rec.onend=()=>{rec=null;btn.setAttribute("aria-pressed","false");btn.textContent="🎤 Speak";if(ta.value.trim()&&!/[.!?]$/.test(ta.value.trim()))ta.value=ta.value.trim()+"."};
+  rec.onend=()=>{rec=null;if(activeRec&&activeRec.onend===null)activeRec=null;btn.setAttribute("aria-pressed","false");btn.textContent="🎤 Speak";if(ta.value.trim()&&!/[.!?]$/.test(ta.value.trim())){ta.value=ta.value.trim()+".";ta.dispatchEvent(new Event("input",{bubbles:true}))}};
   try{rec.start();btn.setAttribute("aria-pressed","true");btn.textContent="■ Stop";$("micMsg").textContent="Listening… tap Stop when you're done."}
   catch(e){rec=null;$("micMsg").textContent="Couldn't start the mic — tap the 🎤 on your keyboard instead."}
  });
-})();
+}
+micFor($("micBtn"),$("hNote"));
+/* ---------- a note per business on split days ---------- */
+let noteVals={};
+function drawBizNotes(){const multi=who!=="lorie"&&sel.length>=2;
+ $("hNote").hidden=multi;$("micBtn").hidden=multi;$("hNote").previousElementSibling.querySelector("label").textContent=multi?"What you got done — for each business":"What you got done today";
+ if(!multi){if(sel.length===1&&noteVals[sel[0]]&&!$("hNote").value)$("hNote").value=noteVals[sel[0]];$("bizNotes").innerHTML="";return}
+ if($("hNote").value&&!sel.some(id=>noteVals[id])){noteVals[sel[0]]=$("hNote").value;$("hNote").value=""}
+ $("bizNotes").innerHTML=sel.map(id=>{const b=bizOf(id);return `<div class="bn" style="--c:${b.c}"><div class="notehd"><label for="bn-${id}">${esc(b.name)}</label><button type="button" class="mic" id="bm-${id}" aria-pressed="false" aria-label="Speak your ${esc(b.name)} note">🎤 Speak</button></div><textarea id="bn-${id}" data-id="${id}" placeholder="What you did for ${esc(b.short||b.name)}"></textarea></div>`}).join("");
+ sel.forEach(id=>{const ta=$("bn-"+id);ta.value=noteVals[id]||"";ta.addEventListener("input",()=>noteVals[id]=ta.value);micFor($("bm-"+id),ta)});
+}
+self.__nr=true;drawBizNotes();
 
 /* ---------- month summary via Claude ---------- */
 function claudePrompt(){
  const me=mE().slice().reverse(),mw=mW().slice().reverse();
  const lines=groups(me).sort((a,b)=>a[0].date.localeCompare(b[0].date)).map(g=>{const e=g[0];
-  const who=g.map(x=>bizOf(x.biz).name+" "+fmtH(x.hours)+" h").join(", ");
   const trip=(e.stops||[]).map(s=>short(s.label)).join(" > ");
-  return "- "+niceDate(e.date)+" ("+who+")"+(trip?" | drove to: "+trip:"")+(e.note?" | "+e.note:"")});
+  return "- "+niceDate(e.date)+(trip?" (drove to: "+trip+")":"")+"\n"+g.map(x=>"    "+bizOf(x.biz).name+" "+fmtH(x.hours)+" h"+(x.note?": "+x.note:"")).join("\n")});
  const t=totals();
  return "Please write my monthly work summary for "+monName()+". I split my time between Purple Strike, Hawk Services Group and WashCo.\n\n"+
  "Write it as plain text with no markdown symbols (no #, no ** and no bullet characters). Give one short paragraph for each business I worked for, covering what was done, then one line on Hawk jobs won. Keep it under 250 words, factual, and in New Zealand English. Only use what is in my notes.\n\n"+
